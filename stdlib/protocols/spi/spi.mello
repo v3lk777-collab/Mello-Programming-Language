@@ -1,0 +1,68 @@
+# Mello Standard Library - Software SPI Protocol (Bit-Banging)
+# Copyright (C) 2026 Mohammed Tamer Mohammed Ahmed El-Azab
+
+class SPI:
+    mosi_pin = 11
+    miso_pin = 12
+    sck_pin = 13
+    delay_us = 1
+
+    fn __init__(self, mosi, miso, sck):
+        self.mosi_pin = mosi
+        self.miso_pin = miso
+        self.sck_pin = sck
+
+        pin_mode(self.mosi_pin, OUTPUT)
+        pin_mode(self.miso_pin, INPUT)
+        pin_mode(self.sck_pin, OUTPUT)
+
+        write(self.mosi_pin, LOW)
+        write(self.sck_pin, LOW)
+
+    fn set_speed(self, delay_us) -> void:
+        if delay_us >= 1:
+            self.delay_us = delay_us
+
+    fn select(self, cs_pin) -> void:
+        pin_mode(cs_pin, OUTPUT)
+        write(cs_pin, LOW)
+        wait_ms(self.delay_us)
+
+    fn deselect(self, cs_pin) -> void:
+        wait_ms(self.delay_us)
+        write(cs_pin, HIGH)
+
+    fn transfer(self, data) -> int:
+        received = 0
+
+        for i in range(8):
+            bit = (data >> (7 - i)) & 1
+
+            if bit == 1:
+                write(self.mosi_pin, HIGH)
+            else:
+                write(self.mosi_pin, LOW)
+
+            wait_ms(self.delay_us)
+
+            # نبضة صاعدة لقراءة البيانات (Rising Edge)
+            write(self.sck_pin, HIGH)
+            wait_ms(self.delay_us)
+
+            if read(self.miso_pin) == HIGH:
+                received = received | (1 << (7 - i))
+
+            # نبضة هابطة (Falling Edge)
+            write(self.sck_pin, LOW)
+
+        return received
+
+    fn write_byte(self, data) -> void:
+        self.transfer(data)
+
+    fn read_byte(self) -> int:
+        return self.transfer(0xFF)
+
+    fn write_bytes(self, buffer, length) -> void:
+        for i in range(length):
+            self.transfer(buffer[i])
