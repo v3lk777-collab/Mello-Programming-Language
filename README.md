@@ -261,19 +261,36 @@ fn start():
 
 ```python
 class Animal:
+    name = ""
+
+    fn __init__(self, animal_name):
+        self.name = animal_name
+
     fn sound(self, sound):
-        serial.print(sound)
+        serial.print(self.name)
+        serial.print(": ")
+        serial.println(sound)
 
 class Dog(Animal):
+    fn __init__(self, dog_name):
+        self.name = dog_name
+
     fn sound(self, sound):
-        serial.print(sound)
+        serial.print(self.name)
+        serial.print(" barks: ")
+        serial.println(sound)
 
 class Cat(Animal):
-    fn sound(self, sound):
-        serial.print(sound)
+    fn __init__(self, cat_name):
+        self.name = cat_name
 
-myDog = Dog()
-myCat = Cat()
+    fn sound(self, sound):
+        serial.print(self.name)
+        serial.print(" meows: ")
+        serial.println(sound)
+
+myDog = Dog("Rex")
+myCat = Cat("Luna")
 
 fn start():
     myDog.sound("Haw Haw Haw")
@@ -448,6 +465,20 @@ A dual-axis analog joystick driver (`Joystick(vrx, vry, sw)`) with automatic cen
 | `read_raw_x()` / `read_raw_y()` | Returns raw ADC readings (`0..1023` on AVR, `0..4095` on ESP32) |
 | `is_up()` / `is_down()` / `is_left()` / `is_right()` | Directional helper methods returning `true` when pushed past 50% |
 | `is_pressed()` | Returns `true` when the built-in push button (`SW`) is pressed |
+
+#### `gps`
+
+A lightweight NMEA 0183 GPS receiver driver (`GPS(rx)`) with built-in software serial (9600 baud) and zero-allocation streaming parser for `$GPRMC` / `$GNRMC` and `$GPGGA` / `$GNGGA` sentences.
+
+| Method | Description |
+| :--- | :--- |
+| `update()` | Polls incoming NMEA bytes and returns `true` when a valid location fix is updated |
+| `has_fix()` | Returns `true` if the GPS module currently has a valid satellite fix |
+| `get_lat()` | Returns latitude in decimal degrees (`float`) |
+| `get_lon()` | Returns longitude in decimal degrees (`float`) |
+| `get_speed_kmh()` | Returns ground speed in kilometers per hour (`float`) |
+| `get_altitude()` | Returns altitude above mean sea level in meters (`float`) |
+| `get_satellites()` | Returns the number of tracked satellites in view (`int`) |
 
 ---
 
