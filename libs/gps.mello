@@ -1,0 +1,175 @@
+# Mello Standard Library - GPS
+# Copyright (C) 2026 Mohammed Tamer Mohammed Ahmed El-Azab
+
+class GPS:
+    rx_pin = 0
+    baud_delay = 104
+    pin_ready = false
+    
+    latitude = 0.0
+    longitude = 0.0
+    speed_knots = 0.0
+    altitude = 0.0
+    satellites = 0
+    is_valid = false
+    
+    field_index = 0
+    sentence_type = 0
+    sentence_match = 0
+    gga_fix_ok = false
+    
+    num_val = 0.0
+    decimal_div = 1.0
+    in_decimal = false
+    is_negative = false
+
+    fn __init__(self, rx):
+        self.rx_pin = rx
+        self.is_valid = false
+        self.pin_ready = false
+
+    fn read_byte(self) -> int:
+        if self.pin_ready == false:
+            pin_mode(self.rx_pin, INPUT)
+            self.pin_ready = true
+
+        timeout = 10000
+        while read(self.rx_pin) == HIGH:
+            timeout--
+            if timeout == 0:
+                return -1
+                
+        wait_ms(52)
+        
+        d = self.baud_delay
+        data = 0
+        for i in range(8):
+            wait_ms(d)
+            if read(self.rx_pin) == HIGH:
+                data = data | (1 << i)
+                
+        wait_ms(d)
+        return data
+
+    fn reset_num(self):
+        self.num_val = 0.0
+        self.decimal_div = 1.0
+        self.in_decimal = false
+        self.is_negative = false
+
+    fn nmea_to_decimal(self, raw_val) -> float:
+        degrees = int(raw_val / 100)
+        minutes = raw_val - (degrees * 100.0)
+        return degrees + (minutes / 60.0)
+
+    fn update(self) -> bool:
+        c = self.read_byte()
+        if c == -1:
+            return false
+            
+        ch = char(c)
+        
+        if ch == '$':
+            self.field_index = 0
+            self.sentence_type = 0
+            self.sentence_match = 0
+            self.gga_fix_ok = false
+            self.reset_num()
+            return false
+            
+        if ch == ',' or ch == '*':
+            if self.sentence_type == 1 and self.is_valid:
+                if self.field_index == 3:
+                    self.latitude = self.nmea_to_decimal(self.num_val)
+                elif self.field_index == 5:
+                    self.longitude = self.nmea_to_decimal(self.num_val)
+                elif self.field_index == 7:
+                    self.speed_knots = self.num_val
+                    
+            elif self.sentence_type == 2:
+                if self.field_index == 6:
+                    if int(self.num_val) > 0:
+                        self.gga_fix_ok = true
+                    else:
+                        self.gga_fix_ok = false
+                        self.satellites = 0
+                elif self.field_index == 7 and self.gga_fix_ok:
+                    self.satellites = int(self.num_val)
+                elif self.field_index == 9 and self.gga_fix_ok:
+                    if self.is_negative:
+                        self.altitude = -self.num_val
+                    else:
+                        self.altitude = self.num_val
+                    
+            self.field_index++
+            self.reset_num()
+            return false
+            
+        if ch == 10:
+            if self.sentence_type == 1 and self.is_valid:
+                return true
+            return false
+
+        if self.field_index == 0:
+            if ch == 'R':
+                self.sentence_match = 1
+            elif ch == 'M' and self.sentence_match == 1:
+                self.sentence_match = 2
+            elif ch == 'C' and self.sentence_match == 2:
+                self.sentence_type = 1
+            elif ch == 'G':
+                if self.sentence_match == 10:
+                    self.sentence_match = 11
+                else:
+                    self.sentence_match = 10
+            elif ch == 'A' and self.sentence_match == 11:
+                self.sentence_type = 2
+            else:
+                self.sentence_match = 0
+                
+        elif self.field_index == 2 and self.sentence_type == 1:
+            if ch == 'A':
+                self.is_valid = true
+            elif ch == 'V':
+                self.is_valid = false
+                
+        elif ((self.sentence_type == 1 and self.is_valid and (self.field_index == 3 or self.field_index == 5 or self.field_index == 7)) or (self.sentence_type == 2 and (self.field_index == 6 or self.field_index == 7 or self.field_index == 9))):
+            if ch == '-':
+                self.is_negative = true
+            elif ch == '.':
+                self.in_decimal = true
+            elif c >= 48 and c <= 57:
+                digit = float(c - 48)
+                if self.in_decimal:
+                    self.decimal_div = self.decimal_div * 10.0
+                    self.num_val = self.num_val + (digit / self.decimal_div)
+                else:
+                    self.num_val = (self.num_val * 10.0) + digit
+                    
+        elif self.field_index == 4 and self.sentence_type == 1 and self.is_valid:
+            if ch == 'S' and self.latitude > 0.0:
+                self.latitude = -self.latitude
+                
+        elif self.field_index == 6 and self.sentence_type == 1 and self.is_valid:
+            if ch == 'W' and self.longitude > 0.0:
+                self.longitude = -self.longitude
+
+        return false
+
+    fn has_fix(self) -> bool:
+        return self.is_valid
+
+    fn get_lat(self) -> float:
+        return self.latitude
+
+    fn get_lon(self) -> float:
+        return self.longitude
+
+    fn get_speed_kmh(self) -> float:
+        return self.speed_knots * 1.852
+
+    fn get_altitude(self) -> float:
+        return self.altitude
+
+    fn get_satellites(self) -> int:
+        return self.satellites
