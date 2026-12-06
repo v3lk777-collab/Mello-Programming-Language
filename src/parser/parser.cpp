@@ -332,7 +332,7 @@ std::unique_ptr<ExpressionNode> Parser::parsePrimary() {
             consume(TokenType::RPAREN, "Expected ')' after function arguments");
 
             if (keywordsList.count(name)) {
-                if (name == "int" || name == "str" || name == "float") {
+                if (name == "int" || name == "str" || name == "float" || name == "char") {
                     return std::make_unique<TypeConversionCallNode>(name, std::move(args), current.line, current.column, this->source);
                 } else {
                     return std::make_unique<BuiltInFunctionCallNode>(name, std::move(args), current.line, current.column, this->source);

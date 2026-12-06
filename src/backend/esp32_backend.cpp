@@ -1112,6 +1112,18 @@ void ESP32Backend::visit(TypeConversionCallNode* typeConversionCallNode) {
         return;
     }
 
+    if (functionName == "char") {
+        if (isStringArg || stringVariables.contains(value)) {
+            output << "(" << value << ")[0]";
+
+            return;
+        }
+
+        output << "(char)(" << value << ")";
+
+        return;
+    }
+
     ErrorHandler::report("'" + functionName + "' is not a known type conversion", functionName, currentLine, currentColumn, source);
 }
 

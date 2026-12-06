@@ -49,3 +49,7 @@
 54	17169	8175074117056941	CMakeFiles/mello.dir/src/backend/avr_backend.cpp.obj	5ce49167f3659903
 78	17341	8175074117296800	CMakeFiles/mello.dir/src/backend/esp32_backend.cpp.obj	c4fadbddad3ca73d
 17341	20185	8175074289931300	mello.exe	8133e28669776c4d
+73	20953	8182937232088182	CMakeFiles/mello.dir/src/parser/parser.cpp.obj	2e2e2f617553c9c4
+115	22517	8182937232517922	CMakeFiles/mello.dir/src/backend/esp32_backend.cpp.obj	c4fadbddad3ca73d
+91	22874	8182937232308048	CMakeFiles/mello.dir/src/backend/avr_backend.cpp.obj	5ce49167f3659903
+22874	24300	8182937460097327	mello.exe	8133e28669776c4d
