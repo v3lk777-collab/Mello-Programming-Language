@@ -33,6 +33,7 @@ public:
         : moduleName(std::move(moduleName)), sourceDir(std::move(sourceDir)) {}
 
 private:
+    std::filesystem::path getBaseDirectory();
     std::filesystem::path searchForFile(const std::filesystem::path& directory, const std::string& fileName);
 
 public:

@@ -23,6 +23,49 @@
 #include <iostream>
 #include <algorithm>
 
+#ifdef _WIN32
+#include <windows.h>
+#elif __APPLE__
+#include <mach-o/dyld.h>
+#include <limits.h>
+#endif
+
+std::filesystem::path ModuleLoader::getBaseDirectory() {
+    std::filesystem::path executableDirectory;
+    std::error_code errorCode;
+
+#ifdef _WIN32
+    char buffer[MAX_PATH];
+
+    if (GetModuleFileNameA(NULL, buffer, MAX_PATH) > 0) {
+        executableDirectory = std::filesystem::path(buffer).parent_path();
+    }
+
+#elif __APPLE__
+    char buffer[PATH_MAX];
+
+    uint32_t size = sizeof(buffer);
+
+    if (_NSGetExecutablePath(buffer, &size) == 0) {
+        executableDirectory = std::filesystem::weakly_canonical(buffer, errorCode).parent_path();
+    }
+
+#else
+    executableDirectory = std::filesystem::weakly_canonical("/proc/self/exe", errorCode).parent_path();
+
+#endif
+
+    if (std::filesystem::exists(executableDirectory / "stdlib", errorCode)) {
+        return executableDirectory;
+    }
+
+    if (std::filesystem::exists(executableDirectory / "../stdlib", errorCode)) {
+        return std::filesystem::weakly_canonical(executableDirectory / "..", errorCode);
+    }
+
+    return executableDirectory;
+}
+
 std::filesystem::path ModuleLoader::searchForFile(const std::filesystem::path& directory, const std::string& fileName) {
     try {
         for (const auto& entry : std::filesystem::recursive_directory_iterator(directory)) {
@@ -30,8 +73,6 @@ std::filesystem::path ModuleLoader::searchForFile(const std::filesystem::path& d
                 return entry.path();
             }
         }
-
-        ErrorHandler::report("Can't find the file:", fileName, 0, 0, "");
     } catch (const std::filesystem::filesystem_error& error) {
         ErrorHandler::report("Error while searching for the file:", error.what(), 0, 0, "", true);
     }
@@ -47,15 +88,16 @@ std::vector<std::unique_ptr<ASTNode>> ModuleLoader::load() {
     }
 
     std::filesystem::path path;
+    std::filesystem::path baseDirectory = getBaseDirectory();
 
     if (stdLibs.contains(moduleName)) {
         if (stdProtocol.contains(moduleName)) {
-            path = "../stdlib/protocols/" + moduleName + "/" + moduleName + ".mello";
+            path = baseDirectory / "stdlib" / "protocols" / moduleName / (moduleName + ".mello");
         } else {
-            path = "../stdlib/" + moduleName + "/" + moduleName + ".mello";
+            path = baseDirectory / "stdlib" / moduleName / (moduleName + ".mello");
         }
     } else if (libs.contains(moduleName)) {
-        path = "../libs/" + moduleName + ".mello";
+        path = baseDirectory / "libs" / (moduleName + ".mello");
     } else {
         path = searchForFile(sourceDir, moduleName + ".mello");
     }
@@ -63,7 +105,9 @@ std::vector<std::unique_ptr<ASTNode>> ModuleLoader::load() {
     std::ifstream moduleFile(path);
 
     if (!moduleFile.is_open()) {
-        ErrorHandler::report("Can't open '" + moduleName + "' standerd library file", "", 0, 0, "");
+        ErrorHandler::report("Can't open '" + moduleName + "' standard library file", "", 0, 0, "");
+
+        return {};
     }
 
     loadedModules.push_back(moduleName);

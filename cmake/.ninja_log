@@ -53,3 +53,15 @@
 115	22517	8182937232517922	CMakeFiles/mello.dir/src/backend/esp32_backend.cpp.obj	c4fadbddad3ca73d
 91	22874	8182937232308048	CMakeFiles/mello.dir/src/backend/avr_backend.cpp.obj	5ce49167f3659903
 22874	24300	8182937460097327	mello.exe	8133e28669776c4d
+120	19636	8186421827122146	CMakeFiles/mello.dir/src/semantic/utils.cpp.obj	ba01e1c0e1030034
+91	21910	8186421826842322	CMakeFiles/mello.dir/src/compiler/compiler.cpp.obj	1bab13bb8011b1e0
+106	24538	8186421826982229	CMakeFiles/mello.dir/src/semantic/semantic_analyzer.cpp.obj	1c2f331d73981e65
+75	25067	8186421826662434	CMakeFiles/mello.dir/src/parser/parser.cpp.obj	2e2e2f617553c9c4
+134	26544	8186421827262059	CMakeFiles/mello.dir/src/backend/avr_backend.cpp.obj	5ce49167f3659903
+149	26861	8186421827411962	CMakeFiles/mello.dir/src/backend/esp32_backend.cpp.obj	c4fadbddad3ca73d
+19645	33568	8186422022723855	CMakeFiles/mello.dir/stdlib/module_loader.cpp.obj	f5133add47a7246
+33569	35281	8186422161608999	mello.exe	8133e28669776c4d
+36	7999	8186422437823983	CMakeFiles/mello.dir/stdlib/module_loader.cpp.obj	f5133add47a7246
+8001	8539	8186422517474619	mello.exe	8133e28669776c4d
+15	10066	8186431278935052	CMakeFiles/mello.dir/stdlib/module_loader.cpp.obj	f5133add47a7246
+10068	10729	8186431379448466	mello.exe	8133e28669776c4d
