@@ -36,18 +36,60 @@
 #include <unordered_set>
 
 #ifdef _WIN32
-    #define ARDUINO_CLI_DEFAULT  "..\\bin\\win32\\arduino-cli.exe"
-    #define CLANG_FORMAT_DEFAULT "..\\bin\\win32\\clang-format.exe"
-#elif defined(__APPLE__)
-    #define ARDUINO_CLI_DEFAULT  "../bin/mac/arduino-cli"
-    #define CLANG_FORMAT_DEFAULT "../bin/mac/clang-format"
-#else
-    #define ARDUINO_CLI_DEFAULT  "../bin/linux/arduino-cli"
-    #define CLANG_FORMAT_DEFAULT "../bin/linux/clang-format"
+#include <windows.h>
+#elif __APPLE__
+#include <mach-o/dyld.h>
+#include <limits.h>
 #endif
 
-const std::string ARDUINO_CLI_PATH = ARDUINO_CLI_DEFAULT;
-const std::string CLANG_FORMAT_PATH = CLANG_FORMAT_DEFAULT;
+std::filesystem::path Compiler::getBaseDirectory() {
+    std::filesystem::path executableDirectory;
+    std::error_code errorCode;
+
+#ifdef _WIN32
+    char buffer[MAX_PATH];
+
+    if (GetModuleFileNameA(NULL, buffer, MAX_PATH) > 0) {
+        executableDirectory = std::filesystem::path(buffer).parent_path();
+    }
+
+#elif __APPLE__
+    char buffer[PATH_MAX];
+
+    uint32_t size = sizeof(buffer);
+
+    if (_NSGetExecutablePath(buffer, &size) == 0) {
+        executableDirectory = std::filesystem::weakly_canonical(buffer, errorCode).parent_path();
+    }
+
+#else
+    executableDirectory = std::filesystem::weakly_canonical("/proc/self/exe", errorCode).parent_path();
+
+#endif
+
+    if (std::filesystem::exists(executableDirectory / "stdlib", errorCode)) {
+        return executableDirectory;
+    }
+
+    if (std::filesystem::exists(executableDirectory / "../stdlib", errorCode)) {
+        return std::filesystem::weakly_canonical(executableDirectory / "..", errorCode);
+    }
+
+    return executableDirectory;
+}
+
+const std::filesystem::path baseDirectory = Compiler::getBaseDirectory();
+
+#ifdef _WIN32
+    const std::string ARDUINO_CLI_PATH = (baseDirectory / "bin" / "win32" / "arduino-cli.exe").string();
+    const std::string CLANG_FORMAT_PATH = (baseDirectory / "bin" / "win32" / "clang-format.exe").string();
+#elif defined(__APPLE__)
+    const std::string ARDUINO_CLI_PATH = (baseDirectory / "bin" / "mac" / "arduino-cli").string();
+    const std::string CLANG_FORMAT_PATH = (baseDirectory / "bin" / "mac" / "clang-format").string();
+#else
+    const std::string ARDUINO_CLI_PATH = (baseDirectory / "bin" / "linux" / "arduino-cli").string();
+    const std::string CLANG_FORMAT_PATH = (baseDirectory / "bin" / "linux" / "clang-format").string();
+#endif
 
 const std::unordered_set<std::string> SUPPORTED_BOARDS = {
     "uno", "nano", "esp32"

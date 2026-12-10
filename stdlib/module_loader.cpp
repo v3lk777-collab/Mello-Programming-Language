@@ -23,49 +23,6 @@
 #include <iostream>
 #include <algorithm>
 
-#ifdef _WIN32
-#include <windows.h>
-#elif __APPLE__
-#include <mach-o/dyld.h>
-#include <limits.h>
-#endif
-
-std::filesystem::path ModuleLoader::getBaseDirectory() {
-    std::filesystem::path executableDirectory;
-    std::error_code errorCode;
-
-#ifdef _WIN32
-    char buffer[MAX_PATH];
-
-    if (GetModuleFileNameA(NULL, buffer, MAX_PATH) > 0) {
-        executableDirectory = std::filesystem::path(buffer).parent_path();
-    }
-
-#elif __APPLE__
-    char buffer[PATH_MAX];
-
-    uint32_t size = sizeof(buffer);
-
-    if (_NSGetExecutablePath(buffer, &size) == 0) {
-        executableDirectory = std::filesystem::weakly_canonical(buffer, errorCode).parent_path();
-    }
-
-#else
-    executableDirectory = std::filesystem::weakly_canonical("/proc/self/exe", errorCode).parent_path();
-
-#endif
-
-    if (std::filesystem::exists(executableDirectory / "stdlib", errorCode)) {
-        return executableDirectory;
-    }
-
-    if (std::filesystem::exists(executableDirectory / "../stdlib", errorCode)) {
-        return std::filesystem::weakly_canonical(executableDirectory / "..", errorCode);
-    }
-
-    return executableDirectory;
-}
-
 std::filesystem::path ModuleLoader::searchForFile(const std::filesystem::path& directory, const std::string& fileName) {
     try {
         for (const auto& entry : std::filesystem::recursive_directory_iterator(directory)) {
@@ -88,7 +45,7 @@ std::vector<std::unique_ptr<ASTNode>> ModuleLoader::load() {
     }
 
     std::filesystem::path path;
-    std::filesystem::path baseDirectory = getBaseDirectory();
+    std::filesystem::path baseDirectory = Compiler::getBaseDirectory();
 
     if (stdLibs.contains(moduleName)) {
         if (stdProtocol.contains(moduleName)) {

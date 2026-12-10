@@ -42,5 +42,8 @@ public:
     Compiler() = default;
 
 public:
+    static std::filesystem::path getBaseDirectory();
+
+public:
     bool run(int argc, char* argv[]);
 };
