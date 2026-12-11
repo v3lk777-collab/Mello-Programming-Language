@@ -207,22 +207,6 @@ void ESP32Backend::visit(FunctionCallNode* functionCallNode) {
     const std::vector<std::unique_ptr<ExpressionNode>>& arguments = functionCallNode->getArguments();
     bool isStatement = functionCallNode->getIsStatement();
 
-    auto isNumber = [] (const std::string &str) {
-        if (str.empty()) {
-            return false;
-        }
-
-        for (const auto &c : str) {
-            if (c == '-' || c == '+' || c == '*' || c == '/') {
-                return !std::isdigit(c);
-            }
-        }
-
-        return std::all_of(str.begin(), str.end(), [] (unsigned char c) {
-            return std::isdigit(c);
-        });
-    };
-
     output << functionName << "(";
 
     for (size_t i = 0; i < arguments.size(); ++i) {
@@ -395,7 +379,7 @@ void ESP32Backend::visit(SerialFunctionsCallNode* serialFunctionsCallNode) {
     } else if (functionName == "println" && argsStr.size() >= 1) {
         output << "Serial.println(" << argsStr[0] << ");";
     } else if (functionName == "read") {
-        output << "Serial.read();";
+        output << "Serial.read()";
     } else if (functionName == "write" && argsStr.size() >= 1) {
         output << "Serial.write(" << argsStr[0] << ");";
     } else if (functionName == "available") {
@@ -435,9 +419,9 @@ void ESP32Backend::visit(SerialFunctionsCallNode* serialFunctionsCallNode) {
             output << "Serial.parseInt();";
         }
     } else if (functionName == "peek") {
-        output << "Serial.peek();";
+        output << "Serial.peek()";
     } else if (functionName == "millis") {
-        output << "millis();";
+        output << "millis()";
     }
 
     output << "";

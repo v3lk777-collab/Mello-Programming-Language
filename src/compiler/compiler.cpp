@@ -278,7 +278,7 @@ void Compiler::printSketchFileCode(std::filesystem::path inoFilePath) {
     sketchCodeFile.close();
 }
 
-bool Compiler::runMelloCompiler(int argc, char* argv[]) {
+bool Compiler::runCompiler(int argc, char* argv[]) {
     std::string filePath;
 
     if (argc > 1) {
@@ -481,5 +481,5 @@ bool Compiler::runMelloCompiler(int argc, char* argv[]) {
 }
 
 bool Compiler::run(int argc, char* argv[]) {
-    return runMelloCompiler(argc, argv);
+    return runCompiler(argc, argv);
 }

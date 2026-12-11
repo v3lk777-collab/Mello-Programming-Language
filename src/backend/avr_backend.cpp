@@ -203,22 +203,6 @@ void AVRBackend::visit(FunctionCallNode* functionCallNode) {
     const std::vector<std::unique_ptr<ExpressionNode>>& arguments = functionCallNode->getArguments();
     bool isStatement = functionCallNode->getIsStatement();
 
-    auto isNumber = [] (const std::string &str) {
-        if (str.empty()) {
-            return false;
-        }
-
-        for (const auto &c : str) {
-            if (c == '-' || c == '+' || c == '*' || c == '/') {
-                return !std::isdigit(c);
-            }
-        }
-
-        return std::all_of(str.begin(), str.end(), [] (unsigned char c) {
-            return std::isdigit(c);
-        });
-    };
-
     output << functionName << "(";
 
     for (size_t i = 0; i < arguments.size(); ++i) {
@@ -429,7 +413,7 @@ void AVRBackend::visit(SerialFunctionsCallNode* serialFunctionsCallNode) {
             output << "Serial.println(" << argsStr[0] << ");";
         }
     } else if (functionName == "read") {
-        output << "Serial.read();";
+        output << "Serial.read()";
     } else if (functionName == "write" && argsStr.size() >= 1) {
         output << "Serial.write(" << argsStr[0] << ");";
     } else if (functionName == "available") {
@@ -469,9 +453,9 @@ void AVRBackend::visit(SerialFunctionsCallNode* serialFunctionsCallNode) {
             output << "Serial.parseInt();";
         }
     } else if (functionName == "peek") {
-        output << "Serial.peek();";
+        output << "Serial.peek()";
     } else if (functionName == "millis") {
-        output << "millis();";
+        output << "millis()";
     }
 
     output << "";
@@ -1037,7 +1021,24 @@ void AVRBackend::visit(ForRangeNode* forRangeNode) {
     const std::string& step = evaluateExpression(forRangeNode->getStep().get());
     const std::vector<std::unique_ptr<ASTNode>>& body = forRangeNode->getBody();
 
-    output << "for (uint32_t " << varName << " = " << start << "; " << varName << " < " << stop << "; " << varName << " += " << step << ") {";
+    std::string loopType = "uint32_t";
+
+    try {
+        size_t position = 0;
+        long long stopValue = std::stoll(stop, &position);
+
+        if (position == stop.size() && stopValue >= 0) {
+            if (stopValue <= 255) {
+                loopType = "uint8_t";
+            } else if (stopValue <= 65535) {
+                loopType = "uint16_t";
+            }
+        }
+    } catch (...) {
+        loopType = "int";
+    }
+
+    output << "for (" << loopType << " " << varName << " = " << start << "; " << varName << " < " << stop << "; " << varName << " += " << step << ") {";
 
     for (const auto& node : body) {
         node->accept(*this);

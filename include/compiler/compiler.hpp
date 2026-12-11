@@ -36,7 +36,7 @@ private:
     bool installLibraries();
     bool compileCode();
     bool uploadCode();
-    bool runMelloCompiler(int argc, char* argv[]);
+    bool runCompiler(int argc, char* argv[]);
 
 public:
     Compiler() = default;
