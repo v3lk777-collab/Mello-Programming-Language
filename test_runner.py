@@ -9,12 +9,17 @@
  * prohibited without the express written permission of the author.
 """
 
+import re
+import time
 import platform
+import argparse
 import subprocess
 from pathlib import Path
 
 RED = '\033[31m'
 GREEN = '\033[32m'
+CYAN = '\033[36m'
+YELLOW = '\033[33m'
 RESET = '\033[0m'
 
 BUILD_PATH = "cmake"
@@ -24,35 +29,102 @@ COMPILER = Path(__file__).parent / BUILD_PATH / ("mello.exe" if OS == "Windows" 
 FILE_EXTENSION = ".mello"
 TESTS_DIR = Path(__file__).parent / "tests"
 
-def runFile(file_path: Path) -> None:
-    if not file_path.exists():
-        print(f"Error: File '{file_path}' does not exist.")
-        return
+FLASH_PATTERN = re.compile(r"Sketch uses (\d+) bytes \(([\d.]+%)\)")
+RAM_PATTERN = re.compile(r"Global variables use (\d+) bytes \(([\d.]+%)\)")
 
-    if file_path.suffix != FILE_EXTENSION:
-        print(f"Error: File '{file_path}' is not a valid Mello source file.")
-        return
+def parseMemoryUsage(output: str) -> tuple[str, str]:
+    flashInfo = "N/A"
+    RAMInfo = "N/A"
+
+    flashMatch = FLASH_PATTERN.search(output)
+    RAMMatch = RAM_PATTERN.search(output)
+
+    flashInfo = f"{flashMatch.group(1)} B ({flashMatch.group(2)})" if flashMatch else "N/A"
+    RAMInfo = f"{RAMMatch.group(1)} B ({RAMMatch.group(2)})" if RAMMatch else "N/A"
+
+    return flashInfo, RAMInfo
+
+def runFile(filePath: Path, board: str) -> dict:
+    stats = {
+        "file": filePath.name,
+        "status": "FAILED",
+        "time_ms": 0.0,
+        "flash": "N/A",
+        "ram": "N/A"
+    }
+
+    if not filePath.exists():
+        print(f"Error: File '{filePath}' does not exist.")
+
+        return stats
+
+    if filePath.suffix != FILE_EXTENSION:
+        print(f"Error: File '{filePath}' is not a valid Mello source file.")
+
+        return stats
 
     try:
-        result = subprocess.run(f"{str(COMPILER)} {str(file_path)}", cwd=COMPILER.parent, capture_output=True, text=True, shell=True)
+        startTime = time.perf_counter()
 
-        if result.stdout:
-            print(result.stdout)
+        result = subprocess.run(f"{str(COMPILER)} {str(filePath)} --{board}", cwd=COMPILER.parent, capture_output=True, text=True, shell=True)
 
-        if result.stderr:
-            print(f"{RED}Errors:{RESET}", result.stderr)
+        endTime = time.perf_counter()
+
+        stats["time_ms"] = (endTime - startTime) * 1000
+
+        fullOutput = (result.stdout or "") + '\n' + (result.stderr or "")
+
+        flash, ram = parseMemoryUsage(fullOutput)
+
+        stats["flash"] = flash
+        stats["ram"] = ram
+
+        if result.returncode == 0:
+            stats["status"] = "PASS"
+
+            print(f"  {CYAN}Time:{RESET} {stats['time_ms']:.2f} ms | {CYAN}Flash:{RESET} {flash} | {CYAN}RAM:{RESET} {ram}")
+        else:
+            print(f"{RED}Errors:{RESET}\n{result.stderr}")
 
     except Exception as error:
         print(f"{RED}An error occurred while running the compiler: {error}{RESET}")
 
-def main() -> None:
+    return stats
+
+def main(board: str) -> None:
     if not TESTS_DIR.exists():
         print(f"[{RED}!{RESET}] {RED}Error{RESET}: Tests directory '{TESTS_DIR}' does not exist.")
+
         return
 
-    for file_path in TESTS_DIR.glob(f"*{FILE_EXTENSION}"):
-        print(f"{GREEN}Running test: {file_path.name}{RESET}")
-        runFile(file_path)
+    results = []
+
+    for filePath in TESTS_DIR.glob(f"*{FILE_EXTENSION}"):
+        print(f"{GREEN}Running test: {filePath.name}{RESET}")
+
+        stats = runFile(filePath, board)
+        results.append(stats)
+
+    print(f"\n{'=' * 95}")
+    print(f"{'Test File':<35} | {'Status':<8} | {'Time (ms)':<12} | {'Flash':<15} | {'RAM':<15}")
+    print('-' * 95)
+
+    for r in results:
+        color = GREEN if r["status"] == "PASS" else RED
+
+        print(f"{r['file']:<35} | {color}{r['status']:<8}{RESET} | {r['time_ms']:<12.2f} | {r['flash']:<15} | {r['ram']:<15}")
+
+    print(f"{'=' * 95}")
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser()
+
+    parser.add_argument("board", nargs="?", default="uno", choices=["uno", "nano", "esp32"], help="Input board name (default: uno)")
+
+    args = parser.parse_args()
+
+    try:
+        main(args.board)
+
+    except KeyboardInterrupt:
+        print(f"[{YELLOW}!{RESET}] Build interrupted by user.")
