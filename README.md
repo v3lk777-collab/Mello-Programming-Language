@@ -560,15 +560,15 @@ mello.exe path\to\main.mello --upload
 Supported board targets: `uno` (default), `nano`, and `esp32`
 
 ```bash
-mello.exe path\to\main.mello nano --upload
+mello.exe path\to\main.mello --nano --upload
 ```
 
 ```bash
-mello.exe path\to\main.mello uno --upload
+mello.exe path\to\main.mello --uno --upload
 ```
 
 ```bash
-mello.exe path\to\main.mello esp32 --upload
+mello.exe path\to\main.mello --esp32 --upload
 ```
 
 If you only want to transpile without running the compiler backend
