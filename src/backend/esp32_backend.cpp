@@ -166,7 +166,7 @@ void ESP32Backend::visit(FunctionNode* functionNode) {
             if (!inputPins.contains(pin)) {
                 output << "pinMode(" << pin << ", OUTPUT);\n";
             } else {
-                ErrorHandler::report("Error: This var was use in input pin", pin, currentLine, currentColumn, source);
+                ErrorHandler::report("Error: This pin is already used as an input pin", pin, currentLine, currentColumn, source);
             }
         }
 
@@ -175,7 +175,7 @@ void ESP32Backend::visit(FunctionNode* functionNode) {
                 output << "pinMode(" << pin << ", INPUT_PULLUP);\n";
             } else {
                 if (inputPins.contains(pin)) {
-                    ErrorHandler::report("Error: This var was use in input pin", pin, currentLine, currentColumn, source);
+                    ErrorHandler::report("Error: This pin is already used as an input pin", pin, currentLine, currentColumn, source);
                 } else {
                     ErrorHandler::report("Error: This var was use in output pin", pin, currentLine, currentColumn, source);
                 }
@@ -923,10 +923,13 @@ void ESP32Backend::visit(EveryNode* everyNode) {
     std::string interval = parseTime(everyNode->getInterval(), currentLine, currentColumn, source);
 
     std::string timerName = "_every_timer_" + std::to_string(id);
-    output << "static unsigned long " << timerName + " = 0;\n";
+    output << "static unsigned long " << timerName + " = 0;";
 
-    output << "if (millis() - " << timerName << " >= " << interval << ") {\n";
-    output << timerName << " = millis();\n";
+    std::string millisVarName = "_now_" + std::to_string(id);
+    output << "const unsigned long " << millisVarName << "= millis();\n";
+
+    output << "if (" << millisVarName << " - " << timerName << " >= " << interval << ") {\n";
+    output << timerName << " = " << millisVarName << ";\n";
 
     for (const auto& node : body) {
         node->accept(*this);
@@ -973,13 +976,55 @@ void ESP32Backend::visit(ForNode* forNode) {
 }
 
 void ESP32Backend::visit(ForRangeNode* forRangeNode) {
+    int id = forRangeNode->getID();
+
     const std::string& varName = forRangeNode->getVarName();
     const std::string& start = evaluateExpression(forRangeNode->getStart().get());
     const std::string& stop = evaluateExpression(forRangeNode->getStop().get());
     const std::string& step = evaluateExpression(forRangeNode->getStep().get());
     const std::vector<std::unique_ptr<ASTNode>>& body = forRangeNode->getBody();
 
-    output << "for (uint32_t " << varName << " = " << start << "; " << varName << " < " << stop << "; " << varName << " += " << step << ") {";
+    std::string loopType = "uint32_t";
+
+    try {
+        size_t position = 0;
+        long long stopValue = std::stoll(stop, &position);
+
+        if (position == stop.size() && stopValue >= 0) {
+            if (stopValue <= 250) {
+                loopType = "uint8_t";
+            } else if (stopValue <= 65530) {
+                loopType = "uint16_t";
+            }
+        }
+    } catch (...) {
+        loopType = "int";
+    }
+
+    auto isLiteral = [](ExpressionNode* node) noexcept -> bool {
+        return dynamic_cast<LiteralNode*>(node) != nullptr;
+    };
+
+    std::string stopExpression = stop;
+    std::string stepExpression = step;
+
+    if (!isLiteral(forRangeNode->getStop().get())) {
+        std::string stopVar = "_stop_" + std::to_string(id);
+
+        output << "const " << loopType << " " << stopVar << " = " << stop << ";\n";
+
+        stopExpression = stopVar;
+    }
+
+    if (!isLiteral(forRangeNode->getStep().get())) {
+        std::string stepVar = "_step_" + std::to_string(id);
+
+        output << "const " << loopType << " " << stepVar << " = " << step << ";\n";
+
+        stepExpression = stepVar;
+    }
+
+    output << "for (" << loopType << " " << varName << " = " << start << "; " << varName << " < " << stopExpression << "; " << varName << " += " << stepExpression << ") {\n";
 
     for (const auto& node : body) {
         node->accept(*this);
@@ -1020,14 +1065,19 @@ void ESP32Backend::visit(OnPressNode* onPressNode) {
     const std::vector<std::unique_ptr<ASTNode>>& body = onPressNode->getBody();
 
     std::string timerVar = "_btn_timer_" + std::to_string(id);
-    std::string lastVar = "_btn_last_" + std::to_string(id);
-    std::string currVar = "_btn_curr_" + std::to_string(id);
     output << "static unsigned long " << timerVar << " = 0;\n";
 
+    std::string millisVarName = "_btn_now_" + std::to_string(id);
+    output << "const unsigned long " << millisVarName << " = millis();\n";
+
+    std::string lastVar = "_btn_last_" + std::to_string(id);
     output << "static bool " << lastVar << " = HIGH;\n";
+
+    std::string currVar = "_btn_curr_" + std::to_string(id);
     output << "bool " << currVar << " = digitalRead(" << pin << ");\n";
-    output << "if (" << currVar << " == LOW && " << lastVar << " == HIGH && (millis() - " << timerVar << " > 200)) {\n";
-    output << timerVar << " = millis();\n";
+
+    output << "if (" << currVar << " == LOW && " << lastVar << " == HIGH && (" << millisVarName << " - " << timerVar << " > 200)) {\n";
+    output << timerVar << " = " << millisVarName << ";\n";
 
     for (const auto& node : body) {
         node->accept(*this);

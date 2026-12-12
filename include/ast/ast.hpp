@@ -833,6 +833,7 @@ public:
 
 class ForRangeNode : public ASTNode {
 private:
+    int id;
     std::string varName;
     std::unique_ptr<ExpressionNode> start;
     std::unique_ptr<ExpressionNode> stop;
@@ -846,9 +847,17 @@ private:
 
 public:
     ForRangeNode(std::string varName, std::unique_ptr<ExpressionNode> start, std::unique_ptr<ExpressionNode> stop, std::unique_ptr<ExpressionNode> step, std::vector<std::unique_ptr<ASTNode>> body, int currentLine, int currentColumn, std::string source)
-        : varName(std::move(varName)), start(std::move(start)), stop(std::move(stop)), step(std::move(step)), body(std::move(body)), currentLine(currentLine), currentColumn(currentColumn), source(std::move(source)) {}
+        : varName(std::move(varName)), start(std::move(start)), stop(std::move(stop)), step(std::move(step)), body(std::move(body)), currentLine(currentLine), currentColumn(currentColumn), source(std::move(source)) {
+
+            static int counter = 0;
+            id = counter++;
+        }
 
 public:
+    int getID() const noexcept {
+        return id;
+    }
+
     const std::string& getVarName() const noexcept {
         return varName;
     }
