@@ -81,14 +81,14 @@ std::filesystem::path Compiler::getBaseDirectory() {
 const std::filesystem::path baseDirectory = Compiler::getBaseDirectory();
 
 #ifdef _WIN32
-    const std::string ARDUINO_CLI_PATH = (baseDirectory / "bin" / "win32" / "arduino-cli.exe").string();
-    const std::string CLANG_FORMAT_PATH = (baseDirectory / "bin" / "win32" / "clang-format.exe").string();
+const std::string ARDUINO_CLI_PATH = (baseDirectory / "bin" / "win32" / "arduino-cli.exe").string();
+const std::string CLANG_FORMAT_PATH = (baseDirectory / "bin" / "win32" / "clang-format.exe").string();
 #elif defined(__APPLE__)
-    const std::string ARDUINO_CLI_PATH = (baseDirectory / "bin" / "mac" / "arduino-cli").string();
-    const std::string CLANG_FORMAT_PATH = (baseDirectory / "bin" / "mac" / "clang-format").string();
+const std::string ARDUINO_CLI_PATH = (baseDirectory / "bin" / "mac" / "arduino-cli").string();
+const std::string CLANG_FORMAT_PATH = (baseDirectory / "bin" / "mac" / "clang-format").string();
 #else
-    const std::string ARDUINO_CLI_PATH = (baseDirectory / "bin" / "linux" / "arduino-cli").string();
-    const std::string CLANG_FORMAT_PATH = (baseDirectory / "bin" / "linux" / "clang-format").string();
+const std::string ARDUINO_CLI_PATH = (baseDirectory / "bin" / "linux" / "arduino-cli").string();
+const std::string CLANG_FORMAT_PATH = (baseDirectory / "bin" / "linux" / "clang-format").string();
 #endif
 
 const std::unordered_set<std::string> SUPPORTED_BOARDS = {
@@ -296,6 +296,7 @@ bool Compiler::runCompiler(int argc, char* argv[]) {
 
     if (!file.is_open()) {
         std::cerr << "Error: Could not open file " << filePath << "\n";
+
         return false;
     }
 
@@ -394,11 +395,15 @@ bool Compiler::runCompiler(int argc, char* argv[]) {
     bool isSaveSketchCodeDir = false;
 
     for (int i = 2; i < argc; ++i) {
-        std::string argument = argv[i];
+        std::string_view argument = argv[i];
 
-        if (SUPPORTED_BOARDS.contains(argument)) {
-            boardType = argument;
-        } else if (argument == "--upload") {
+        if (!argument.starts_with("--")) {
+            std::cerr << "Warning: There is no argument called '" << argument << "'\n";
+
+            continue;
+        }
+
+        if (argument == "--upload") {
             isUpload = true;
         } else if (argument == "--no-output") {
             printOutputCode = false;
@@ -409,7 +414,13 @@ bool Compiler::runCompiler(int argc, char* argv[]) {
         } else if (argument == "--delete-cache") {
             isShouldDeleteCache = true;
         } else {
-            std::cerr << "Warning: There is not argument called '" << argument << "'\n";
+            std::string board{argument.substr(2)};
+
+            if (SUPPORTED_BOARDS.contains(board)) {
+                boardType = std::move(board);
+            } else {
+                std::cerr << "Warning: There is no argument called '" << argument << "'\n";
+            }
         }
     }
 
@@ -477,7 +488,7 @@ bool Compiler::runCompiler(int argc, char* argv[]) {
         std::filesystem::remove_all(sketchDir);
     }
 
-    return isCompileCode ? true : compiledSuccessfully;
+    return !isCompileCode || compiledSuccessfully;
 }
 
 bool Compiler::run(int argc, char* argv[]) {
