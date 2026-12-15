@@ -39,8 +39,8 @@ def parseMemoryUsage(output: str) -> tuple[str, str]:
     flashMatch = FLASH_PATTERN.search(output)
     RAMMatch = RAM_PATTERN.search(output)
 
-    flashInfo = f"{flashMatch.group(1)} B ({flashMatch.group(2)})" if flashMatch else "N/A"
-    RAMInfo = f"{RAMMatch.group(1)} B ({RAMMatch.group(2)})" if RAMMatch else "N/A"
+    flashInfo = f"{flashMatch.group(1)} Bytes ({flashMatch.group(2)})" if flashMatch else "N/A"
+    RAMInfo = f"{RAMMatch.group(1)} Bytes ({RAMMatch.group(2)})" if RAMMatch else "N/A"
 
     return flashInfo, RAMInfo
 
@@ -66,7 +66,7 @@ def runFile(filePath: Path, board: str) -> dict:
     try:
         startTime = time.perf_counter()
 
-        result = subprocess.run(f"{str(COMPILER)} {str(filePath)} --{board}", cwd=COMPILER.parent, capture_output=True, text=True, shell=True)
+        result = subprocess.run(f'"{COMPILER}" "{filePath}" --{board}', cwd=COMPILER.parent, capture_output=True, text=True, shell=True)
 
         endTime = time.perf_counter()
 
@@ -105,7 +105,7 @@ def main(board: str) -> None:
         stats = runFile(filePath, board)
         results.append(stats)
 
-    print(f"\n{'=' * 95}")
+    print(f"\n{'=' * 100}")
     print(f"{'Test File':<35} | {'Status':<8} | {'Time (ms)':<12} | {'Flash':<15} | {'RAM':<15}")
     print('-' * 95)
 
@@ -114,7 +114,21 @@ def main(board: str) -> None:
 
         print(f"{r['file']:<35} | {color}{r['status']:<8}{RESET} | {r['time_ms']:<12.2f} | {r['flash']:<15} | {r['ram']:<15}")
 
-    print(f"{'=' * 95}")
+    print(f"{'=' * 100}")
+
+    totalTests = len(results)
+    passedTests = sum(1 for r in results if r["status"] == "PASS")
+    failedTests = totalTests - passedTests
+    totalTimeSec = sum(r["time_ms"] for r in results) / 1000.0
+
+    summaryColor = GREEN if failedTests == 0 else RED
+
+    print(
+        f"{summaryColor}Summary:{RESET} Total: {totalTests} | "
+        f"{GREEN}Passed: {passedTests}{RESET} | "
+        f"{RED}Failed: {failedTests}{RESET} | "
+        f"{CYAN}Total Time: {totalTimeSec:.2f} s{RESET}"
+    )
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
