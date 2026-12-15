@@ -13,6 +13,9 @@
 
 #include "utils.hpp"
 
+#include <format>
+#include <charconv>
+
 void SemanticAnalyzer::analyzeAssignment(VarAssignNode* varNode) {
     if (varNode->getValue()) {
         analyzeNode(varNode->getValue());
@@ -41,8 +44,12 @@ void SemanticAnalyzer::analyzeAssignment(VarAssignNode* varNode) {
         }
     }
 
-    if (symbolTable.lookupVariable(varNode->name)) {
+    if (auto* existingVariable = symbolTable.lookupVariable(varNode->name)) {
         varNode->setIsDeclaration(false);
+
+        if (existingVariable->isConstant) {
+            ErrorHandler::report("Cannot reassign a constant", existingVariable->name, existingVariable->declaredLine, existingVariable->declaredColumn, varNode->getSource());
+        }
 
         return;
     }
@@ -55,6 +62,7 @@ void SemanticAnalyzer::analyzeAssignment(VarAssignNode* varNode) {
     symbol.type = mapTokenTypeToDataType(varNode->val_type);
     symbol.isConstant = varNode->isConstantVar;
     symbol.declaredLine = varNode->getCurrentDeclaredLine();
+    symbol.declaredColumn = varNode->getCurrentDeclaredColumn();
 
     symbolTable.declareVariable(symbol);
 }
@@ -64,7 +72,9 @@ void SemanticAnalyzer::analyzeArrayDefinition(ArrayNode* arrayNode) {
 
     array.name = arrayNode->getArrayName();
     array.type = DataType::ARRAY;
+    array.isConstant = arrayNode->getIsConstant();
     array.declaredLine = arrayNode->getCurrentDeclaredLine();
+    array.declaredColumn = arrayNode->getCurrentDeclaredColumn();
 
     if (!symbolTable.declareVariable(array)) {
         ErrorHandler::report("This array has already been declared:", array.name, arrayNode->getCurrentDeclaredLine(), arrayNode->getCurrentDeclaredColumn(), arrayNode->getSource());
@@ -81,6 +91,10 @@ void SemanticAnalyzer::analyzeIfStatment(IfNode* ifNode) {
     for (const auto& node : ifNode->getThenBody()) {
         analyzeNode(node.get());
     }
+
+    symbolTable.exitScope();
+
+    symbolTable.enterScope();
 
     for (const auto& node : ifNode->getElseBody()) {
         analyzeNode(node.get());
@@ -124,7 +138,7 @@ void SemanticAnalyzer::analyzeUserFuncDefinition(UserFuncNode* userFuncNode) {
 
     bool hasReturn = false;
 
-    auto isTypeCompatible = [] (DataType expected, DataType actual) -> bool {
+    auto isTypeCompatible = [](DataType expected, DataType actual) noexcept -> bool {
         if (expected == DataType::ANY || actual == DataType::ANY) {
             return true;
         }
@@ -140,7 +154,7 @@ void SemanticAnalyzer::analyzeUserFuncDefinition(UserFuncNode* userFuncNode) {
         return false;
     };
 
-    auto validateReturns = [&] (this auto&& self, const std::unique_ptr<ASTNode>& node) -> void {
+    auto validateReturns = [&](this auto&& self, const std::unique_ptr<ASTNode>& node) noexcept -> void {
         if (!node) {
             return;
         }
@@ -236,8 +250,19 @@ void SemanticAnalyzer::analyzeForRangeStatement(ForRangeNode* forRangeNode) {
         analyzeExpression(forRangeNode->getStop().get());
     }
 
-    if (forRangeNode->getStep()) {
-        analyzeExpression(forRangeNode->getStep().get());
+    if (const auto& step = forRangeNode->getStep()) {
+        analyzeExpression(step.get());
+
+        if (auto* number = dynamic_cast<LiteralNode*>(step.get())) {
+            double numericValue = 0.0;
+            const std::string& value = number->getToken().value;
+
+            auto [pointer, errorCode] = std::from_chars(value.data(), value.data() + value.size(), numericValue);
+
+            if (errorCode == std::errc{} && pointer == value.data() + value.size() && numericValue == 0.0) {
+                ErrorHandler::report("Can't set the loop steps to 0", "", forRangeNode->getCurrentDeclaredLine(), forRangeNode->getCurrentDeclaredColumn(), forRangeNode->getSource());
+            }
+        }
     }
 
     for (const auto& body : forRangeNode->getChildBodies()) {
@@ -422,6 +447,17 @@ void SemanticAnalyzer::analyzeMethodCall(MethodCallNode* methodCallNode) {
         }
 
         if (auto functionCallNode = dynamic_cast<FunctionCallNode*>(inner)) {
+            const std::string& calledName = functionCallNode->getFunctionName();
+
+            if (auto it = classConstructorParamsCount.find(calledName); it != classConstructorParamsCount.end()) {
+                size_t expectedCount = it->second;
+                size_t actualCount = functionCallNode->getArguments().size();
+
+                if (expectedCount != actualCount) {
+                    ErrorHandler::report(std::format("Class '{}' constructor expects {} arguments, but got {}", calledName, expectedCount, actualCount), calledName, functionCallNode->getCurrentDeclaredLine(), functionCallNode->getCurrentDeclaredColumn(), functionCallNode->getSource());
+                }
+            }
+
             for (const auto& arg : functionCallNode->getArguments()) {
                 analyzeExpression(arg.get());
             }
@@ -588,11 +624,38 @@ void SemanticAnalyzer::analyzeClass(ClassNode* classNode) {
     currentScopeName = classNode->getClassName();
 
     userDefinedClassesNames.insert(currentScopeName);
+    classConstructorParamsCount[currentScopeName] = 0;
 
     symbolTable.enterScope();
 
     for (const auto& node : classNode->getBody()) {
         if (auto* functionNode = dynamic_cast<UserFuncNode*>(node.get()); functionNode && functionNode->getFunctionName() == "__init__") {
+            const auto& params = functionNode->getFuncParams();
+
+            classConstructorParamsCount[currentScopeName] = !params.empty() && params[0] == "self" ? (params.size() - 1) : params.size();
+
+            symbolTable.enterScope();
+
+            for (const auto& paramName : params) {
+                VariableSymbol paramSymbol;
+
+                paramSymbol.name = paramName;
+                paramSymbol.type = DataType::ANY;
+                paramSymbol.isConstant = false;
+                paramSymbol.declaredLine = functionNode->getCurrentDeclaredLine();
+                paramSymbol.declaredColumn = functionNode->getCurrentDeclaredColumn();
+
+                if (!symbolTable.declareVariable(paramSymbol)) {
+                    ErrorHandler::report("Duplicate parameter name:", paramName, functionNode->getCurrentDeclaredLine(), functionNode->getCurrentDeclaredColumn(), functionNode->getSource());
+                }
+            }
+
+            for (const auto& node : functionNode->getBody()) {
+                analyzeNode(node.get());
+            }
+
+            symbolTable.exitScope();
+
             continue;
         }
 
@@ -605,15 +668,21 @@ void SemanticAnalyzer::analyzeClass(ClassNode* classNode) {
 }
 
 void SemanticAnalyzer::analyzeObjectCreationNode(ObjectCreationNode* objectCreationNode) {
-    const std::string previousScope = currentScopeName;
+    const std::string& className = objectCreationNode->getObjectName();
+    const auto& arguments = objectCreationNode->getArguments();
 
-    currentScopeName = objectCreationNode->getObjectName();
+    if (auto it = classConstructorParamsCount.find(className); it != classConstructorParamsCount.end()) {
+        size_t expectedCount = it->second;
+        size_t actualCount = arguments.size();
 
-    for (const auto& argument : objectCreationNode->getArguments()) {
-        analyzeExpression(argument.get());
+        if (expectedCount != actualCount) {
+            ErrorHandler::report(std::format("Class '{}' constructor expects {} arguments, but got {}", className, expectedCount, actualCount), className, objectCreationNode->getCurrentDeclaredLine(), objectCreationNode->getCurrentDeclaredColumn(), objectCreationNode->getSource());
+        }
     }
 
-    currentScopeName = previousScope;
+    for (const auto& argument : arguments) {
+        analyzeExpression(argument.get());
+    }
 }
 
 void SemanticAnalyzer::analyzeNode(ASTNode* node) {
@@ -647,6 +716,8 @@ void SemanticAnalyzer::analyzeNode(ASTNode* node) {
         analyzeClass(classNode);
     } else if (auto expressionrNode = dynamic_cast<ExpressionNode*>(node)) {
         analyzeExpression(expressionrNode);
+    } else if (auto returnNode = dynamic_cast<ReturnNode*>(node)) {
+        analyzeReturnStatement(returnNode);
     }
 }
 
@@ -667,8 +738,6 @@ void SemanticAnalyzer::analyzeExpression(ExpressionNode* node) {
         analyzeSerialCall(serialCallNode);
     } else if (auto builtInCallNode = dynamic_cast<BuiltInFunctionCallNode*>(node)) {
         analyzeBuiltInCall(builtInCallNode);
-    } else if (auto returnNode = dynamic_cast<ReturnNode*>(node)) {
-        analyzeReturnStatement(returnNode);
     } else if (auto objectCreationNode = dynamic_cast<ObjectCreationNode*>(node)) {
         analyzeObjectCreationNode(objectCreationNode);
     }

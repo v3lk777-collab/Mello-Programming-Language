@@ -68,6 +68,8 @@ inline std::unordered_map<std::string, std::unordered_set<std::string>> classOut
 inline std::unordered_map<std::string, std::unordered_set<std::string>> classInputMembers;
 inline std::unordered_map<std::string, std::unordered_set<std::string>> classInputPullUpMembers;
 
+inline std::unordered_map<std::string, size_t> classConstructorParamsCount;
+
 inline const std::unordered_map<std::string, size_t> builtInFunctions = {
     {"write", 2},
     {"read", 1},

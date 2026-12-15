@@ -80,6 +80,7 @@ public:
 
 class ArrayNode : public ASTNode {
 private:
+    bool isConstant;
     std::string arrayName;
     std::vector<std::unique_ptr<ExpressionNode>> arrayMembers;
 
@@ -89,8 +90,8 @@ private:
     std::string source;
 
 public:
-    ArrayNode(std::string name, std::vector<std::unique_ptr<ExpressionNode>> arrayMembers, int currentLine, int currentColumn, std::string source)
-        : arrayName(std::move(name)), arrayMembers(std::move(arrayMembers)), currentLine(currentLine), currentColumn(currentColumn), source(std::move(source)) {}
+    ArrayNode(std::string name, std::vector<std::unique_ptr<ExpressionNode>> arrayMembers, bool isConstant, int currentLine, int currentColumn, std::string source)
+        : arrayName(std::move(name)), arrayMembers(std::move(arrayMembers)), isConstant(isConstant), currentLine(currentLine), currentColumn(currentColumn), source(std::move(source)) {}
 
 public:
     const std::string& getArrayName() const noexcept {
@@ -99,6 +100,10 @@ public:
 
     const std::vector<std::unique_ptr<ExpressionNode>>& getArrayMembers() const noexcept {
         return arrayMembers;
+    }
+
+    bool getIsConstant() const noexcept {
+        return isConstant;
     }
 
     const std::string& getSource() const noexcept {
@@ -1136,9 +1141,14 @@ private:
     std::string objectName;
     std::vector<std::unique_ptr<ExpressionNode>> arguments;
 
+private:
+    int currentLine;
+    int currentColumn;
+    std::string source;
+
 public:
-    ObjectCreationNode(std::string objectName, std::vector<std::unique_ptr<ExpressionNode>> arguments)
-        : objectName(std::move(objectName)), arguments(std::move(arguments)) {}
+    ObjectCreationNode(std::string objectName, std::vector<std::unique_ptr<ExpressionNode>> arguments, int currentLine, int currentColumn, std::string source)
+        : objectName(std::move(objectName)), arguments(std::move(arguments)), currentLine(currentLine), currentColumn(currentColumn), source(std::move(source)) {}
 
 public:
     const std::string& getObjectName() const noexcept {
@@ -1147,6 +1157,18 @@ public:
 
     const std::vector<std::unique_ptr<ExpressionNode>>& getArguments() const noexcept {
         return arguments;
+    }
+
+    std::string getSource() const noexcept {
+        return source;
+    }
+
+    int getCurrentDeclaredLine() const noexcept {
+        return currentLine;
+    }
+
+    int getCurrentDeclaredColumn() const noexcept {
+        return currentColumn;
     }
 
 public:

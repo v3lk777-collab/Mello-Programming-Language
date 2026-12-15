@@ -30,6 +30,7 @@ struct VariableSymbol {
     DataType type;
     bool isConstant;
     int declaredLine;
+    int declaredColumn;
 };
 
 struct FunctionSymbol {

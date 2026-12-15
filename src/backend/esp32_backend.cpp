@@ -49,6 +49,7 @@ std::string ESP32Backend::evaluateNode(ASTNode* node) {
 }
 
 void ESP32Backend::visit(ArrayNode* arrayNode) {
+    bool isConstant = arrayNode->getIsConstant();
     const std::string& arrayName = arrayNode->getArrayName();
     const std::vector<std::string> arrayMembers = arrayNode->getArrayMembers() | std::views::transform([this] (const auto& expression) -> std::string { return evaluateExpression(expression.get()); }) | std::ranges::to<std::vector>();
 
@@ -113,7 +114,7 @@ void ESP32Backend::visit(ArrayNode* arrayNode) {
 
     std::string type = inferElementType();
 
-    output << type << " " << arrayName << "[" << arrayMembers.size() << "] = {";
+    output << (isConstant ? "const " : "") << type << " " << arrayName << "[" << arrayMembers.size() << "] = {";
 
     for (size_t i = 0; i < arrayMembers.size(); ++i) {
         output << arrayMembers[i];
@@ -984,7 +985,7 @@ void ESP32Backend::visit(ForRangeNode* forRangeNode) {
     const std::string& step = evaluateExpression(forRangeNode->getStep().get());
     const std::vector<std::unique_ptr<ASTNode>>& body = forRangeNode->getBody();
 
-    std::string loopType = "uint32_t";
+    std::string loopType = "int32_t";
 
     try {
         size_t position = 0;
@@ -992,9 +993,9 @@ void ESP32Backend::visit(ForRangeNode* forRangeNode) {
 
         if (position == stop.size() && stopValue >= 0) {
             if (stopValue <= 250) {
-                loopType = "uint8_t";
+                loopType = "int8_t";
             } else if (stopValue <= 65530) {
-                loopType = "uint16_t";
+                loopType = "int16_t";
             }
         }
     } catch (...) {

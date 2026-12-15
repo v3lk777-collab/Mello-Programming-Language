@@ -74,6 +74,7 @@ std::unique_ptr<ExpressionNode> Parser::parseLogicalOr() {
         Token op = current;
 
         advance();
+
         auto right = parseLogicalAnd();
 
         left = std::make_unique<BinaryOpNode>(std::move(left), op, std::move(right));
@@ -89,7 +90,8 @@ std::unique_ptr<ExpressionNode> Parser::parseLogicalAnd() {
         Token op = current;
 
         advance();
-        auto right = parseEquality();
+
+        auto right = parseLogicalNot();
 
         left = std::make_unique<BinaryOpNode>(std::move(left), op, std::move(right));
     }
@@ -338,7 +340,7 @@ std::unique_ptr<ExpressionNode> Parser::parsePrimary() {
                     return std::make_unique<BuiltInFunctionCallNode>(name, std::move(args), current.line, current.column, this->source);
                 }
             } else if (userDefinedClassesNames.contains(name)) {
-                return std::make_unique<ObjectCreationNode>(std::move(name), std::move(args));
+                return std::make_unique<ObjectCreationNode>(std::move(name), std::move(args), current.line, current.column, this->source);
             } else {
                 return std::make_unique<FunctionCallNode>(name, std::move(args), false, current.line, current.column, this->source);
             }
@@ -771,6 +773,12 @@ std::unique_ptr<ASTNode> Parser::parseAssignment(const std::string& varName) {
 std::unique_ptr<ASTNode> Parser::parseArrayLiteral(const std::string& name) {
     advance();
 
+    bool isConstant = false;
+
+    if (std::all_of(name.begin(), name.end(), [](unsigned char c) { return std::isupper(c) || c == '_'; })) {
+        isConstant = true;
+    }
+
     while (current.type == TokenType::NEWLINE || current.type == TokenType::INDENT || current.type == TokenType::DEDENT) {
         advance();
     }
@@ -799,7 +807,7 @@ std::unique_ptr<ASTNode> Parser::parseArrayLiteral(const std::string& name) {
 
     consume(TokenType::RBRACKET, "Expected ']' to close list literal");
 
-    return std::make_unique<ArrayNode>(name, std::move(members), current.line, current.column, this->source);
+    return std::make_unique<ArrayNode>(name, std::move(members), isConstant, current.line, current.column, this->source);
 }
 
 std::unique_ptr<ASTNode> Parser::parseArrayAssignment(const std::string& name) {
@@ -1265,6 +1273,7 @@ std::vector<std::unique_ptr<ASTNode>> Parser::parse() {
 
         if (current.type == TokenType::IDENTIFIER) {
             std::string name = current.value;
+
             advance();
 
             if (current.type == TokenType::EQUAL) {
