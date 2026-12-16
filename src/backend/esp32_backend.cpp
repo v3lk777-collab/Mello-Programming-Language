@@ -53,6 +53,16 @@ void ESP32Backend::visit(ArrayNode* arrayNode) {
     const std::string& arrayName = arrayNode->getArrayName();
     const std::vector<std::string> arrayMembers = arrayNode->getArrayMembers() | std::views::transform([this] (const auto& expression) -> std::string { return evaluateExpression(expression.get()); }) | std::ranges::to<std::vector>();
 
+    if (!currentClassSelfName.empty() && arrayName.starts_with(currentClassSelfName + ".")) {
+        std::string memberName = "this->" + arrayName.substr(currentClassSelfName.length() + 1);
+
+        for (size_t i = 0; i < arrayMembers.size(); ++i) {
+            output << memberName << "[" << i << "] = " << arrayMembers[i] << ";\n";
+        }
+
+        return;
+    }
+
     auto inferElementType = [&]() -> std::string {
         if (arrayMembers.empty()) {
             return "int";
@@ -127,11 +137,23 @@ void ESP32Backend::visit(ArrayNode* arrayNode) {
 }
 
 void ESP32Backend::visit(ArrayIndexNode* arrayIndexNode) {
-    output << arrayIndexNode->getArrayName() << "[" << evaluateExpression(arrayIndexNode->getIndexExpression().get()) << "]";
+    std::string name = arrayIndexNode->getArrayName();
+
+    if (!currentClassSelfName.empty() && name.starts_with(currentClassSelfName + ".")) {
+        name = "this->" + name.substr(currentClassSelfName.length() + 1);
+    }
+
+    output << name << "[" << evaluateExpression(arrayIndexNode->getIndexExpression().get()) << "]";
 }
 
 void ESP32Backend::visit(ArrayAssignNode* arrayAssignNode) {
-    output << arrayAssignNode->getArrayName() << "[" << evaluateExpression(arrayAssignNode->getIndexExpression().get()) << "] = " << evaluateExpression(arrayAssignNode->getValueExpression().get()) << ";";
+    std::string name = arrayAssignNode->getArrayName();
+
+    if (!currentClassSelfName.empty() && name.starts_with(currentClassSelfName + ".")) {
+        name = "this->" + name.substr(currentClassSelfName.length() + 1);
+    }
+
+    output << name << "[" << evaluateExpression(arrayAssignNode->getIndexExpression().get()) << "] = " << evaluateExpression(arrayAssignNode->getValueExpression().get()) << ";";
 }
 
 void ESP32Backend::visit(ArrayBuiltInFunctionsNode* arrayBuiltInFunctionsNode) {

@@ -287,6 +287,14 @@ std::unique_ptr<ExpressionNode> Parser::parsePrimary() {
                 }
 
                 return std::make_unique<MethodCallNode>(std::move(name), std::move(methodCall), current.line, current.column, this->source);
+            } else if (current.type == TokenType::LBRACKET) {
+                advance();
+
+                auto indexExpression = parseExpression();
+
+                consume(TokenType::RBRACKET, "Expected ']' after array index");
+
+                return std::make_unique<ArrayIndexNode>(std::move(targetName), std::move(indexExpression));
             } else {
                 return std::make_unique<MemberAccessNode>(std::move(name), std::move(methodName));
             }
@@ -402,6 +410,7 @@ std::vector<std::unique_ptr<ASTNode>> Parser::parseBlock() {
 
         if (current.type == TokenType::IDENTIFIER) {
             std::string name = current.value;
+
             advance();
 
             if (current.type == TokenType::LBRACKET) {
@@ -469,12 +478,20 @@ std::vector<std::unique_ptr<ASTNode>> Parser::parseBlock() {
 
                 std::string targetName = name + "." + methodName;
 
-                if (current.type == TokenType::EQUAL) {
+                if (current.type == TokenType::LBRACKET) {
+                    body.push_back(parseArrayAssignment(targetName));
+                } else if (current.type == TokenType::EQUAL) {
                     advance();
 
-                    std::unique_ptr<ExpressionNode> value = parseExpression();
+                    if (current.type == TokenType::LBRACKET) {
+                        auto arrayNode = parseArrayLiteral(targetName);
 
-                    body.push_back(std::make_unique<MemberAssignNode>(std::move(name), std::move(methodName), std::move(value)));
+                        body.push_back(std::move(arrayNode));
+                    } else {
+                        std::unique_ptr<ExpressionNode> value = parseExpression();
+
+                        body.push_back(std::make_unique<MemberAssignNode>(std::move(name), std::move(methodName), std::move(value)));
+                    }
                 } else if (current.type == TokenType::PLUS_EQUAL || current.type == TokenType::MINUS_EQUAL || current.type == TokenType::MULTIPLY_EQUAL || current.type == TokenType::DIVIDE_EQUAL ||  current.type == TokenType::MODULO_EQUAL) {
                     std::string op = current.value;
 
@@ -962,7 +979,7 @@ std::unique_ptr<ASTNode> Parser::parseUserFuncDefinition() {
     if (match(TokenType::ARROW)) {
         returnType = current.value;
 
-        if (returnType != "int" && returnType != "str" && returnType != "float" && returnType != "bool" && returnType != "any" && returnType != "void") {
+        if (returnType != "int" && returnType != "str" && returnType != "char" && returnType != "float" && returnType != "bool" && returnType != "any" && returnType != "void") {
             ErrorHandler::report("Invalid return type for function: " + funcName, current.value, current.line, current.column, this->source);
         }
 

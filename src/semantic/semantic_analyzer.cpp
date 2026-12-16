@@ -151,6 +151,10 @@ void SemanticAnalyzer::analyzeUserFuncDefinition(UserFuncNode* userFuncNode) {
             return true;
         }
 
+        if ((expected == DataType::INTEGER && actual == DataType::CHARACTER) || (expected == DataType::CHARACTER && actual == DataType::INTEGER)) {
+            return true;
+        }
+
         return false;
     };
 
