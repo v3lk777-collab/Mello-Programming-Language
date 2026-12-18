@@ -18,20 +18,60 @@
 
 ## Table of Contents
 
-1.  [The Vision & Problem Statement](#1-the-vision--problem-statement)
-2.  [Core Engineering Features](#2-core-engineering-features)
-3.  [Under the Hood: Compiler Architecture](#3-under-the-hood-compiler-architecture)
-4.  [Language Syntax & Reference](#4-language-syntax--reference)
-5.  [Code Example](#5-code-example)
-6.  [Getting Started](#6-getting-started)
-7.  [Performance Benchmarks](#7-performance-benchmarks)
-8.  [The Mello IDE](#8-the-mello-ide)
-9.  [STEAM Evaluation Criteria](#9-steam-evaluation-criteria)
-10. [Intellectual Property & Usage Policy](#10-intellectual-property--usage-policy)
+1.  [Quick Start](#1-quick-start)
+2.  [The Vision & Problem Statement](#2-the-vision--problem-statement)
+3.  [Core Engineering Features](#3-core-engineering-features)
+4.  [Under the Hood: Compiler Architecture](#4-under-the-hood-compiler-architecture)
+5.  [Language Syntax & Reference](#5-language-syntax--reference)
+6.  [Code Example](#6-code-example)
+7.  [Getting Started](#7-getting-started)
+8.  [Performance Benchmarks](#8-performance-benchmarks)
+9.  [The Mello IDE](#9-the-mello-ide)
+10. [Engineering Goals](#10-engineering-goals)
+11. [Intellectual Property & Usage Policy](#11-intellectual-property--usage-policy)
 
 ---
 
-## 1. The Vision & Problem Statement
+## 1. Quick Start
+
+Get started with Mello in less than a minute!
+
+> **Platform Support:** The prebuilt compiler is currently available for Windows. Linux and macOS users can build Mello from source using CMake and a C++23 toolchain. Contributions are welcome!
+
+### 1. Download Mello
+
+```bash
+git clone https://github.com/v3lk777-collab/Mello-Programming-Language.git
+cd Mello-Programming-Language/cmake
+```
+
+### 2. Write Your First Mello Program
+
+Create `blink.mello` inside the current `cmake` directory:
+
+```python
+LED_PIN = 13
+
+fn loop():
+    toggle(LED_PIN)
+    wait(1s)
+```
+
+### 3. Compile and Upload
+
+Connect your Arduino Uno and run:
+
+```powershell
+.\mello.exe blink.mello --uno --upload
+```
+
+**Expected Result:** The built-in LED on your Arduino Uno starts blinking every second!
+
+> **Note:** This quick start uses the prebuilt Windows compiler. Arduino CLI and the required board support must be available for uploading. For other platforms, see [Getting Started](#7-getting-started).
+
+---
+
+## 2. The Vision & Problem Statement
 
 Programming microcontrollers typically forces a choice between two extremes:
 
@@ -42,7 +82,7 @@ Programming microcontrollers typically forces a choice between two extremes:
 
 ---
 
-## 2. Core Engineering Features
+## 3. Core Engineering Features
 
 - **Zero-Overhead Transpilation:** Mello code is converted into pure C++ at compile time. There is no runtime interpreter eating up RAM or CPU cycles.
 - **Smart Micro-Threading (`every`):** Say goodbye to the blocking `delay()`. The `every` keyword automatically generates a non-blocking, `millis()`-based timer, allowing true cooperative multitasking.
@@ -53,7 +93,7 @@ Programming microcontrollers typically forces a choice between two extremes:
 
 ---
 
-## 3. Under the Hood: Compiler Architecture
+## 4. Under the Hood: Compiler Architecture
 
 The Mello compiler, built from scratch in C++23 and CMake 3.25, operates in five main phases:
 
@@ -78,7 +118,7 @@ Mello formats the generated source with `clang-format` (Google style), then invo
 
 ---
 
-## 4. Language Syntax & Reference
+## 5. Language Syntax & Reference
 
 Mello is designed to be intuitive and highly readable.
 
@@ -129,19 +169,19 @@ Or use the built-in `toggle` function to blink a pin — it keeps its own intern
 PIN = 13                        # Create a constant var
 
 fn loop():
-    toggle(pin)                 # Flips HIGH/LOW every call via its own static flag
+    toggle(PIN)                 # Flips HIGH/LOW every call via its own static flag
     wait(1s)
 ```
 
 Other hardware and serial primitives:
 
 ```python
-pin = 13
+PIN = 13
 character = 'A'
 value = 50
 
 fn start():
-    write(pin, HIGH)                # 0/1/HIGH/LOW -> digitalWrite(); any other value -> analogWrite()
+    write(PIN, HIGH)                # 0/1/HIGH/LOW -> digitalWrite(); any other value -> analogWrite()
     serial.write(character)         # Single argument -> Serial.write()
     scale(value, 0, 1023, 0, 255)   # -> map(value, 0, 1023, 0, 255)
 ```
@@ -482,7 +522,7 @@ A lightweight NMEA 0183 GPS receiver driver (`GPS(rx)`) with built-in software s
 
 ---
 
-## 5. Code Example
+## 6. Code Example
 
 A practical example showcasing multi-tasking and event handling in a Smart Room Controller — a non-blocking sensor poll running alongside a debounced button listener, neither one blocking the other.
 
@@ -517,7 +557,7 @@ fn loop():
 
 ---
 
-## 6. Getting Started
+## 7. Getting Started
 
 ### Option A — Prebuilt Windows Binary
 
@@ -536,7 +576,7 @@ The compiler is built with CMake 3.25 or later and requires a C++23 toolchain (L
 git clone https://github.com/v3lk777-collab/Mello-Programming-Language.git
 cd Mello-Programming-Language
 
-mkdir cmake && cd cmake
+cd cmake
 cmake ..
 cmake --build .
 ```
@@ -589,11 +629,11 @@ If you don't want to see the generated C++ code use
 mello.exe path\to\main.mello --no-output
 ```
 
-> Prefer a dedicated editor? See [The Mello IDE](#-8-the-mello-ide) below.
+> Prefer a dedicated editor? See [The Mello IDE](#9-the-mello-ide) below.
 
 ---
 
-## 7. Performance Benchmarks
+## 8. Performance Benchmarks
 
 Mello has been rigorously tested against standard alternatives on an ATmega328P:
 
@@ -608,7 +648,7 @@ Mello has been rigorously tested against standard alternatives on an ATmega328P:
 
 ---
 
-## 8. The Mello IDE
+## 9. The Mello IDE
 
 A dedicated desktop IDE is in active development at **[Mello-IDE](https://github.com/v3lk777-collab/Mello-IDE)** (under development) — a native companion app for writing, managing, and compiling `.mello` files without a bare terminal.
 
@@ -618,21 +658,23 @@ A dedicated desktop IDE is in active development at **[Mello-IDE](https://github
 
 ---
 
-## 9. STEAM Evaluation Criteria
+## 10. Engineering Goals
 
-This project is explicitly designed to meet high-level engineering evaluation standards:
+Mello is built around three fundamental engineering principles:
 
-- **Systems Engineering:** demonstrates a complete compiler architecture — lexical analysis, AST construction, semantic auto-routing, and native code generation.
-- **Efficiency:** solves a real computational bottleneck — expressive syntax on hardware with kilobytes, not gigabytes, of memory.
-- **Innovation:** introduces novel paradigms (`every`, `on_press`, auto-pin assignment, auto-`const` type inference) to hardware programming without sacrificing native performance.
+- **Readable Embedded Programming:** Provide a clean, indentation-based syntax that makes hardware programming easier to understand and maintain.
+
+- **Native Performance:** Transpile directly to optimized C++ without requiring a runtime interpreter or virtual machine.
+
+- **Hardware Abstraction:** Simplify common embedded operations through automatic pin configuration, event-driven programming, and target-specific compiler backends.
 
 ---
 
-## 10. Intellectual Property & Usage Policy
+## 11. Intellectual Property & Usage Policy
 
 **© 2026 / 2027 Mohammed Tamer Mohammed Ahmed El-Azab. All Rights Reserved.**
 
-Mello Programming Language and the Mello IDE are original works developed for scientific research and educational purposes.
+**Mello Programming Language** and the **[Mello-IDE](https://github.com/v3lk777-collab/Mello-IDE)** are original works developed for scientific research and educational purposes.
 
 - **Usage:** you are free to view, study, use Mello in embedded systems like Arduino and ESP32, and learn from this codebase.
 - **Restrictions:** unauthorized use of this source code in any academic competition (e.g., ISEF, science fairs), research submission, or commercial product is **strictly prohibited** without prior written consent from the author.
