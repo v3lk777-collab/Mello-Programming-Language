@@ -15,7 +15,7 @@
 
 #include <sstream>
 
-class ESP32Backend : public ASTVisitor {
+class RISCVBackend : public ASTVisitor {
 private:
     std::stringstream output;
 

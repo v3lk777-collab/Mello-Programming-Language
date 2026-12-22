@@ -9,7 +9,7 @@
  * prohibited without the express written permission of the author.
  */
 
-#include "esp32_backend.hpp"
+#include "riscv_backend.hpp"
 
 #include "ast.hpp"
 
@@ -17,7 +17,7 @@
 #include <ranges>
 #include <algorithm>
 
-std::string ESP32Backend::evaluateExpression(ExpressionNode* expression) {
+std::string RISCVBackend::evaluateExpression(ExpressionNode* expression) {
     if (!expression) {
         return "";
     }
@@ -32,7 +32,7 @@ std::string ESP32Backend::evaluateExpression(ExpressionNode* expression) {
     return tempStream.str();
 }
 
-std::string ESP32Backend::evaluateNode(ASTNode* node) {
+std::string RISCVBackend::evaluateNode(ASTNode* node) {
     if (!node) {
         return "";
     }
@@ -48,7 +48,7 @@ std::string ESP32Backend::evaluateNode(ASTNode* node) {
     return tempStream.str();
 }
 
-void ESP32Backend::visit(ArrayNode* arrayNode) {
+void RISCVBackend::visit(ArrayNode* arrayNode) {
     bool isConstant = arrayNode->getIsConstant();
     const std::string& arrayName = arrayNode->getArrayName();
     const std::vector<std::string> arrayMembers = arrayNode->getArrayMembers() | std::views::transform([this] (const auto& expression) -> std::string { return evaluateExpression(expression.get()); }) | std::ranges::to<std::vector>();
@@ -136,7 +136,7 @@ void ESP32Backend::visit(ArrayNode* arrayNode) {
     output << "};\n";
 }
 
-void ESP32Backend::visit(ArrayIndexNode* arrayIndexNode) {
+void RISCVBackend::visit(ArrayIndexNode* arrayIndexNode) {
     std::string name = arrayIndexNode->getArrayName();
 
     if (!currentClassSelfName.empty() && name.starts_with(currentClassSelfName + ".")) {
@@ -146,7 +146,7 @@ void ESP32Backend::visit(ArrayIndexNode* arrayIndexNode) {
     output << name << "[" << evaluateExpression(arrayIndexNode->getIndexExpression().get()) << "]";
 }
 
-void ESP32Backend::visit(ArrayAssignNode* arrayAssignNode) {
+void RISCVBackend::visit(ArrayAssignNode* arrayAssignNode) {
     std::string name = arrayAssignNode->getArrayName();
 
     if (!currentClassSelfName.empty() && name.starts_with(currentClassSelfName + ".")) {
@@ -156,7 +156,7 @@ void ESP32Backend::visit(ArrayAssignNode* arrayAssignNode) {
     output << name << "[" << evaluateExpression(arrayAssignNode->getIndexExpression().get()) << "] = " << evaluateExpression(arrayAssignNode->getValueExpression().get()) << ";";
 }
 
-void ESP32Backend::visit(ArrayBuiltInFunctionsNode* arrayBuiltInFunctionsNode) {
+void RISCVBackend::visit(ArrayBuiltInFunctionsNode* arrayBuiltInFunctionsNode) {
     const std::string& arrayName = arrayBuiltInFunctionsNode->getArrayName();
     const std::string& functionName = arrayBuiltInFunctionsNode->getFunctionName();
     const std::vector<std::unique_ptr<ExpressionNode>>& arguments = arrayBuiltInFunctionsNode->getArguments();
@@ -166,7 +166,7 @@ void ESP32Backend::visit(ArrayBuiltInFunctionsNode* arrayBuiltInFunctionsNode) {
     }
 }
 
-void ESP32Backend::visit(FunctionNode* functionNode) {
+void RISCVBackend::visit(FunctionNode* functionNode) {
     std::string functionName = functionNode->getFunctionName();
     const std::vector<std::unique_ptr<ASTNode>>& body = functionNode->getBody();
 
@@ -221,11 +221,11 @@ void ESP32Backend::visit(FunctionNode* functionNode) {
     output << "}";
 }
 
-void ESP32Backend::visit(LiteralNode* literalNode) {
+void RISCVBackend::visit(LiteralNode* literalNode) {
     output << literalNode->getToken().value;
 }
 
-void ESP32Backend::visit(FunctionCallNode* functionCallNode) {
+void RISCVBackend::visit(FunctionCallNode* functionCallNode) {
     const std::string& functionName = functionCallNode->getFunctionName();
     const std::vector<std::unique_ptr<ExpressionNode>>& arguments = functionCallNode->getArguments();
     bool isStatement = functionCallNode->getIsStatement();
@@ -243,7 +243,7 @@ void ESP32Backend::visit(FunctionCallNode* functionCallNode) {
     output << ")" << (isStatement ? ";" : "");
 }
 
-void ESP32Backend::visit(BuiltInFunctionCallNode* builtInFunctionCallNode) {
+void RISCVBackend::visit(BuiltInFunctionCallNode* builtInFunctionCallNode) {
     const std::string& functionName = builtInFunctionCallNode->getFunctionName();
     const std::vector<std::unique_ptr<ExpressionNode>>& arguments = builtInFunctionCallNode->getArguments();
 
@@ -300,9 +300,9 @@ void ESP32Backend::visit(BuiltInFunctionCallNode* builtInFunctionCallNode) {
         std::string lookupName = pin.starts_with("this->") ? pin.substr(6) : pin;
         std::string checkPin = variablesValues.contains(lookupName) ? variablesValues[lookupName] : lookupName;
 
-        bool isEsp32Analog = (checkPin == "32" || checkPin == "33" || checkPin == "34" || checkPin == "35" || checkPin == "36" || checkPin == "39");
+        bool isEsp32C3Analog = (checkPin == "0" || checkPin == "1" || checkPin == "2" || checkPin == "3" || checkPin == "4" || checkPin == "5");
 
-        if ((checkPin.length() >= 2 && checkPin[0] == 'A' && isdigit(checkPin[1])) || isEsp32Analog) {
+        if ((checkPin.length() >= 2 && checkPin[0] == 'A' && isdigit(checkPin[1])) || isEsp32C3Analog) {
             output << "analogRead(" << pin << ")";
         } else {
             output << "digitalRead(" << pin << ")";
@@ -318,6 +318,8 @@ void ESP32Backend::visit(BuiltInFunctionCallNode* builtInFunctionCallNode) {
     } else if (functionName == "scale" && argsStr.size() >= 5) {
         output << "map(" << argsStr[0] << ", " << argsStr[1] << ", " << argsStr[2] << ", " << argsStr[3] << ", " << argsStr[4] << ")";
     } else if (functionName == "sleep") {
+        includedLibraries.insert("esp_sleep");
+
         std::string sleepMode = argsStr[0];
 
         if (sleepMode == "idle" || sleepMode == "light") {
@@ -375,7 +377,7 @@ void ESP32Backend::visit(BuiltInFunctionCallNode* builtInFunctionCallNode) {
     }
 }
 
-void ESP32Backend::visit(SerialFunctionsCallNode* serialFunctionsCallNode) {
+void RISCVBackend::visit(SerialFunctionsCallNode* serialFunctionsCallNode) {
     const std::string& functionName = serialFunctionsCallNode->getFunctionName();
     const std::vector<std::unique_ptr<ExpressionNode>>& arguments = serialFunctionsCallNode->getArguments();
 
@@ -450,7 +452,7 @@ void ESP32Backend::visit(SerialFunctionsCallNode* serialFunctionsCallNode) {
     output << "";
 }
 
-void ESP32Backend::visit(MethodCallNode* methodCallNode) {
+void RISCVBackend::visit(MethodCallNode* methodCallNode) {
     const std::string& objectName = methodCallNode->getObjectName();
     ASTNode* methodCall = methodCallNode->getMethodCall();
 
@@ -472,7 +474,7 @@ void ESP32Backend::visit(MethodCallNode* methodCallNode) {
     output << finalObjectName << (isModuleName ? "::" : ".") << methodStr;
 }
 
-void ESP32Backend::visit(VarAssignNode* varAssignNode) {
+void RISCVBackend::visit(VarAssignNode* varAssignNode) {
     auto isNumeric = [] (const std::string& str) -> bool {
         if (str.empty()) {
             return false;
@@ -770,7 +772,7 @@ void ESP32Backend::visit(VarAssignNode* varAssignNode) {
     output << type << " " << name << " = " << value << ";\n";
 }
 
-void ESP32Backend::visit(UnaryOpNode* unaryOpNode) {
+void RISCVBackend::visit(UnaryOpNode* unaryOpNode) {
     const Token& op = unaryOpNode->getOp();
     std::string right = evaluateExpression(unaryOpNode->getRight());
 
@@ -783,7 +785,7 @@ void ESP32Backend::visit(UnaryOpNode* unaryOpNode) {
     output << opValue << right;
 }
 
-void ESP32Backend::visit(BinaryOpNode* binaryOpNode) {
+void RISCVBackend::visit(BinaryOpNode* binaryOpNode) {
     const Token& op = binaryOpNode->getOp();
     std::string right = evaluateExpression(binaryOpNode->getRight());
     std::string left = evaluateExpression(binaryOpNode->getLeft());
@@ -807,7 +809,7 @@ void ESP32Backend::visit(BinaryOpNode* binaryOpNode) {
     output << left << " " << opValue << " " << right;
 }
 
-void ESP32Backend::visit(BitwiseNode* bitwiseNode) {
+void RISCVBackend::visit(BitwiseNode* bitwiseNode) {
     const std::string& op = bitwiseNode->getOp();
     std::string right = evaluateExpression(bitwiseNode->getRight());
     std::string left = evaluateExpression(bitwiseNode->getLeft());
@@ -815,7 +817,7 @@ void ESP32Backend::visit(BitwiseNode* bitwiseNode) {
     output << left << " " << op << " " << right;
 }
 
-void ESP32Backend::visit(CompoundAssignNode* compoundAssignNode) {
+void RISCVBackend::visit(CompoundAssignNode* compoundAssignNode) {
     const std::string& op = compoundAssignNode->getOp();
     const std::string& name = compoundAssignNode->getName();
     std::string value = evaluateExpression(compoundAssignNode->getValue());
@@ -845,7 +847,7 @@ void ESP32Backend::visit(CompoundAssignNode* compoundAssignNode) {
     output << target << " " << op + " " << value << ";";
 }
 
-void ESP32Backend::visit(IfNode* ifNode) {
+void RISCVBackend::visit(IfNode* ifNode) {
     const std::string& condition = evaluateNode(ifNode->getCondition().get());
     const std::vector<std::unique_ptr<ASTNode>>& thenBody = ifNode->getThenBody();
     const std::vector<std::unique_ptr<ASTNode>>& elseBody = ifNode->getElseBody();
@@ -878,7 +880,7 @@ void ESP32Backend::visit(IfNode* ifNode) {
     };
 }
 
-void ESP32Backend::visit(ReturnNode* returnNode) {
+void RISCVBackend::visit(ReturnNode* returnNode) {
     if (!returnNode->getValue()) {
         output << "return;";
 
@@ -892,7 +894,7 @@ void ESP32Backend::visit(ReturnNode* returnNode) {
     output << "return " << value << ";";
 }
 
-void ESP32Backend::visit(UserFuncNode* userFuncNode) {
+void RISCVBackend::visit(UserFuncNode* userFuncNode) {
     const std::string& functionName = userFuncNode->getFunctionName();
     const std::string& userReturnType = userFuncNode->getUserReturnType();
     const std::vector<std::string>& functionParams = userFuncNode->getFuncParams();
@@ -935,7 +937,7 @@ void ESP32Backend::visit(UserFuncNode* userFuncNode) {
     currentFunctionParams.clear();
 }
 
-void ESP32Backend::visit(EveryNode* everyNode) {
+void RISCVBackend::visit(EveryNode* everyNode) {
     int id = everyNode->getID();
     const std::vector<std::unique_ptr<ASTNode>>& body = everyNode->getBody();
 
@@ -963,7 +965,7 @@ void ESP32Backend::visit(EveryNode* everyNode) {
     output << "}";
 }
 
-void ESP32Backend::visit(WhileNode* whileNode) {
+void RISCVBackend::visit(WhileNode* whileNode) {
     const std::string& condition = evaluateExpression(whileNode->getCondition().get());
     const std::vector<std::unique_ptr<ASTNode>>& body = whileNode->getBody();
 
@@ -978,7 +980,7 @@ void ESP32Backend::visit(WhileNode* whileNode) {
     output << "}\n";
 }
 
-void ESP32Backend::visit(ForNode* forNode) {
+void RISCVBackend::visit(ForNode* forNode) {
     const std::string& condition = evaluateExpression(forNode->getCondition().get());
     const auto& body = forNode->getBody();
 
@@ -998,7 +1000,7 @@ void ESP32Backend::visit(ForNode* forNode) {
     output << "}\n";
 }
 
-void ESP32Backend::visit(ForRangeNode* forRangeNode) {
+void RISCVBackend::visit(ForRangeNode* forRangeNode) {
     int id = forRangeNode->getID();
 
     const std::string& varName = forRangeNode->getVarName();
@@ -1058,7 +1060,7 @@ void ESP32Backend::visit(ForRangeNode* forRangeNode) {
     output << "}\n";
 }
 
-void ESP32Backend::visit(RepeatNode* repeatNode) {
+void RISCVBackend::visit(RepeatNode* repeatNode) {
     const int id = repeatNode->getID();
     const std::string& count = repeatNode->getCount();
     const std::vector<std::unique_ptr<ASTNode>>& body = repeatNode->getBody();
@@ -1076,13 +1078,13 @@ void ESP32Backend::visit(RepeatNode* repeatNode) {
     output << "}\n";
 }
 
-void ESP32Backend::visit(GroupNode* groupNode) {
+void RISCVBackend::visit(GroupNode* groupNode) {
     const std::string& expression = evaluateExpression(groupNode->getExpression());
 
     output << "(" << expression << ")";
 }
 
-void ESP32Backend::visit(OnPressNode* onPressNode) {
+void RISCVBackend::visit(OnPressNode* onPressNode) {
     const int id = onPressNode->getID();
     const std::string& pin = onPressNode->getPin();
     const std::vector<std::unique_ptr<ASTNode>>& body = onPressNode->getBody();
@@ -1112,7 +1114,7 @@ void ESP32Backend::visit(OnPressNode* onPressNode) {
     output << lastVar << " = " << currVar << ";";
 }
 
-void ESP32Backend::visit(ControlTransferStatementsNode* controlTransferStatementsNode) {
+void RISCVBackend::visit(ControlTransferStatementsNode* controlTransferStatementsNode) {
     const std::string& statement = controlTransferStatementsNode->getStatement();
 
     if (statement == "break") {
@@ -1122,7 +1124,7 @@ void ESP32Backend::visit(ControlTransferStatementsNode* controlTransferStatement
     }
 }
 
-void ESP32Backend::visit(TypeConversionCallNode* typeConversionCallNode) {
+void RISCVBackend::visit(TypeConversionCallNode* typeConversionCallNode) {
     const std::string& functionName = typeConversionCallNode->getFunctionName();
     const std::vector<std::unique_ptr<ExpressionNode>>& arguments = typeConversionCallNode->getArguments();
 
@@ -1184,7 +1186,7 @@ void ESP32Backend::visit(TypeConversionCallNode* typeConversionCallNode) {
     ErrorHandler::report("'" + functionName + "' is not a known type conversion", functionName, currentLine, currentColumn, source);
 }
 
-void ESP32Backend::visit(ModuleNode* moduleNode) {
+void RISCVBackend::visit(ModuleNode* moduleNode) {
     const std::string& moduleName = moduleNode->getModuleName();
     const std::vector<std::unique_ptr<ASTNode>>& body = moduleNode->getBody();
 
@@ -1199,7 +1201,7 @@ void ESP32Backend::visit(ModuleNode* moduleNode) {
     output << "}";
 }
 
-void ESP32Backend::visit(ClassNode* classNode) {
+void RISCVBackend::visit(ClassNode* classNode) {
     const std::string& name = classNode->getClassName();
     const std::string& baseClass = classNode->getBaseClassName();
     const std::vector<std::unique_ptr<ASTNode>>& body = classNode->getBody();
@@ -1291,7 +1293,7 @@ void ESP32Backend::visit(ClassNode* classNode) {
     currentClassSelfName = previousSelfName;
 }
 
-void ESP32Backend::visit(ObjectCreationNode* objectCreationNode) {
+void RISCVBackend::visit(ObjectCreationNode* objectCreationNode) {
     const std::string& object = objectCreationNode->getObjectName();
 
     const auto& arguments = objectCreationNode->getArguments();
@@ -1309,7 +1311,7 @@ void ESP32Backend::visit(ObjectCreationNode* objectCreationNode) {
     output << ")";
 }
 
-void ESP32Backend::visit(MemberAccessNode* memberAccessNode) {
+void RISCVBackend::visit(MemberAccessNode* memberAccessNode) {
     const std::string& object = memberAccessNode->getObject();
     const std::string& memberName = memberAccessNode->getMemberName();
 
@@ -1322,7 +1324,7 @@ void ESP32Backend::visit(MemberAccessNode* memberAccessNode) {
     }
 }
 
-void ESP32Backend::visit(MemberAssignNode* memberAssignNode) {
+void RISCVBackend::visit(MemberAssignNode* memberAssignNode) {
     const std::string& object = memberAssignNode->getObject();
     const std::string& memberName = memberAssignNode->getMemberName();
     const std::string& value = evaluateExpression(memberAssignNode->getValue());
@@ -1334,7 +1336,7 @@ void ESP32Backend::visit(MemberAssignNode* memberAssignNode) {
     }
 }
 
-std::string ESP32Backend::generate(const std::vector<std::unique_ptr<ASTNode>>& stdLibProgram, const std::vector<std::unique_ptr<ASTNode>>& program) {
+std::string RISCVBackend::generate(const std::vector<std::unique_ptr<ASTNode>>& stdLibProgram, const std::vector<std::unique_ptr<ASTNode>>& program) {
     bool hasSetup = false;
     bool hasLoop = false;
     bool hasSerial = false;

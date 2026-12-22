@@ -12,15 +12,21 @@ endif()
 
 set(SOURCES
     src/main.cpp
+
     src/lexer/lexer.cpp
     src/parser/parser.cpp
     src/compiler/compiler.cpp
     src/errors/error_handler.cpp
+
     src/semantic/symbol_table.cpp
     src/semantic/semantic_analyzer.cpp
+
     src/semantic/utils.cpp
+
     src/backend/avr_backend.cpp
-    src/backend/esp32_backend.cpp
+    src/backend/xtensa_backend.cpp
+    src/backend/riscv_backend.cpp
+
     stdlib/module_loader.cpp
 )
 

@@ -19,7 +19,8 @@
 #include "visitor.hpp"
 
 #include "avr_backend.hpp"
-#include "esp32_backend.hpp"
+#include "xtensa_backend.hpp"
+#include "riscv_backend.hpp"
 
 #include <thread>
 #include <vector>
@@ -92,7 +93,7 @@ const std::string CLANG_FORMAT_PATH = (baseDirectory / "bin" / "linux" / "clang-
 #endif
 
 const std::unordered_set<std::string> SUPPORTED_BOARDS = {
-    "uno", "nano", "esp32"
+    "uno", "nano", "esp32", "esp32c3"
 };
 
 std::string Compiler::getComputerCoreNumber() {
@@ -429,7 +430,9 @@ bool Compiler::runCompiler(int argc, char* argv[]) {
     if (boardType == "uno" || boardType == "nano") {
         backend = std::make_unique<AVRBackend>();
     } else if (boardType == "esp32") {
-        backend = std::make_unique<ESP32Backend>();
+        backend = std::make_unique<XTENSABackend>();
+    } else if (boardType == "esp32c3") {
+        backend = std::make_unique<RISCVBackend>();
     } else {
         std::cerr << "Unsupported board type.\n";
 
