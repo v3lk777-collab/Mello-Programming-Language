@@ -53,10 +53,12 @@ std::vector<std::unique_ptr<ASTNode>> ModuleLoader::load() {
         } else {
             path = baseDirectory / "stdlib" / moduleName / (moduleName + ".mello");
         }
-    } else if (libs.contains(moduleName)) {
+    } else if (std::filesystem::exists(baseDirectory / "libs"/ (moduleName + ".mello"))) {
         path = baseDirectory / "libs" / (moduleName + ".mello");
     } else {
-        path = searchForFile(sourceDir, moduleName + ".mello");
+        std::filesystem::path directory = sourceDir.empty() ? std::filesystem::path(".") : std::filesystem::path(sourceDir);
+
+        path = searchForFile(directory, moduleName + ".mello");
     }
 
     std::ifstream moduleFile(path);
