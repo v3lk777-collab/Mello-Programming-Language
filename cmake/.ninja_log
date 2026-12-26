@@ -24,3 +24,5 @@
 67	13574	8196163444583509	CMakeFiles/mello.dir/src/backend/xtensa_backend.cpp.obj	c8a0598d6bd0bac4
 45	13884	8196163444343514	CMakeFiles/mello.dir/src/compiler/compiler.cpp.obj	1bab13bb8011b1e0
 13885	14844	8196163582733516	mello.exe	37a3049775c528e8
+11	9627	8199566110305877	CMakeFiles/mello.dir/src/backend/avr_backend.cpp.obj	5ce49167f3659903
+9629	10562	8199566206482201	mello.exe	37a3049775c528e8

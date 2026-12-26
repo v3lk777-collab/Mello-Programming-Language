@@ -1281,6 +1281,8 @@ void AVRBackend::visit(ClassNode* classNode) {
     output << "class " << name << (hasBaseClass ? " : public " + baseClass + "" : " ") << "{\n";
     output << "public:\n\t";
 
+    output << name << "() = default;\n";
+
     for (const auto& node : body) {
         if (auto functionNode = dynamic_cast<UserFuncNode*>(node.get())) {
             if (functionNode->getFunctionName() == "__init__") {
