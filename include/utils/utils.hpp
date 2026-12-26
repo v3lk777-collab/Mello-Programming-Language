@@ -98,10 +98,6 @@ const std::unordered_set<std::string> stdLibs = {
     "math", "random", "i2c", "spi"
 };
 
-const std::unordered_set<std::string> libs = {
-    "oled", "servo"
-};
-
 inline auto parseTime = [](std::string timeVal, int line, int column, const std::string& source) -> std::string {
     timeVal.erase(std::remove(timeVal.begin(), timeVal.end(), ' '), timeVal.end());
     timeVal.erase(std::remove(timeVal.begin(), timeVal.end(), '\"'), timeVal.end());

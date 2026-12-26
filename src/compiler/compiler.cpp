@@ -441,6 +441,12 @@ bool Compiler::runCompiler(int argc, char* argv[]) {
 
     outputFile << backend->generate(stdLibProgram, program);
 
+    if (ErrorHandler::hasErrors()) {
+        ErrorHandler::showErrors();
+
+        return false;
+    }
+
     outputFile.close();
 
     if (!std::filesystem::exists(ARDUINO_CLI_PATH)) {

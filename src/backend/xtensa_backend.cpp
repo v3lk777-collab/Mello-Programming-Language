@@ -554,6 +554,23 @@ void XTENSABackend::visit(VarAssignNode* varAssignNode) {
         return;
     }
 
+    std::string className;
+
+    if (auto* objectNode = dynamic_cast<ObjectCreationNode*>(valueNode)) {
+        className = objectNode->getObjectName();
+    } else if (auto* functionCallNode = dynamic_cast<FunctionCallNode*>(valueNode)) {
+        className = functionCallNode->getFunctionName();
+    }
+
+    if (userDefinedClassesNames.contains(className)) {
+        size_t parenPosition = value.find('(');
+        std::string arguments = (parenPosition != std::string::npos) ? value.substr(parenPosition) : "";
+
+        output << className << " " << name << (arguments == "()" ? "" : arguments) << ";\n";
+
+        return;
+    }
+
     auto containsWord = [&](const std::string expression, const std::string& word) -> bool {
         auto isIdentCharacter = [](char c) -> bool {
             return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
@@ -668,10 +685,11 @@ void XTENSABackend::visit(VarAssignNode* varAssignNode) {
     } else if (valueType == TokenType::FLOAT && (value.find('.') != std::string::npos || containsFloatVariable(value)) && isNumeric(value)) {
         type = "float";
         floatVariables.insert(name);
-    } else if (valueType == TokenType::CHARACTER && value.length() == 1 && !isdigit(value[0])) {
+    } else if (valueType == TokenType::CHARACTER && value.size() >= 3 && value.front() == '\'') {
         type = "char";
     } else if (valueType == TokenType::INTEGER && isNumeric(value)) {
-        type = inferIntegerType(value);
+        type = reassignedVariables.contains(name) ? "int32_t" : inferIntegerType(value);
+
         integerVariables.insert(name);
     } else {
         if (isMethodOrMemberCall) {
@@ -774,7 +792,9 @@ void XTENSABackend::visit(VarAssignNode* varAssignNode) {
 
 void XTENSABackend::visit(UnaryOpNode* unaryOpNode) {
     const Token& op = unaryOpNode->getOp();
-    std::string right = evaluateExpression(unaryOpNode->getRight());
+
+    ExpressionNode* rightNode = unaryOpNode->getRight();
+    std::string right = evaluateExpression(rightNode);
 
     std::string opValue = op.value;
 
@@ -782,13 +802,19 @@ void XTENSABackend::visit(UnaryOpNode* unaryOpNode) {
         opValue = "!";
     }
 
-    output << opValue << right;
+    bool needsParens = dynamic_cast<BinaryOpNode*>(rightNode) != nullptr || dynamic_cast<BitwiseNode*>(rightNode) != nullptr;
+
+    output << opValue << (needsParens ? "(" + right + ")" : right);
 }
 
 void XTENSABackend::visit(BinaryOpNode* binaryOpNode) {
     const Token& op = binaryOpNode->getOp();
-    std::string right = evaluateExpression(binaryOpNode->getRight());
-    std::string left = evaluateExpression(binaryOpNode->getLeft());
+
+    ExpressionNode* leftNode = binaryOpNode->getLeft();
+    ExpressionNode* rightNode = binaryOpNode->getRight();
+
+    std::string left = evaluateExpression(leftNode);
+    std::string right = evaluateExpression(rightNode);
 
     std::string opValue = op.value;
 
@@ -806,15 +832,34 @@ void XTENSABackend::visit(BinaryOpNode* binaryOpNode) {
         }
     }
 
+    auto wrap = [](ExpressionNode* node, const std::string& expr) -> std::string {
+        return (dynamic_cast<BinaryOpNode*>(node) || dynamic_cast<BitwiseNode*>(node)) ? "(" + expr + ")" : expr;
+    };
+
+    left = wrap(leftNode, left);
+    right = wrap(rightNode, right);
+
+    if (opValue == "+" && !left.empty() && left.front() == '"' && !left.starts_with("String(")) {
+        left = "String(" + left + ")";
+    }
+
     output << left << " " << opValue << " " << right;
 }
 
 void XTENSABackend::visit(BitwiseNode* bitwiseNode) {
     const std::string& op = bitwiseNode->getOp();
-    std::string right = evaluateExpression(bitwiseNode->getRight());
-    std::string left = evaluateExpression(bitwiseNode->getLeft());
 
-    output << left << " " << op << " " << right;
+    ExpressionNode* leftNode = bitwiseNode->getLeft();
+    ExpressionNode* rightNode = bitwiseNode->getRight();
+
+    std::string left = evaluateExpression(leftNode);
+    std::string right = evaluateExpression(rightNode);
+
+    auto wrap = [](ExpressionNode* node, const std::string& expr) -> std::string {
+        return (dynamic_cast<BinaryOpNode*>(node) || dynamic_cast<BitwiseNode*>(node)) ? "(" + expr + ")" : expr;
+    };
+
+    output << wrap(leftNode, left) << " " << op << " " << wrap(rightNode, right);
 }
 
 void XTENSABackend::visit(CompoundAssignNode* compoundAssignNode) {
@@ -1011,21 +1056,6 @@ void XTENSABackend::visit(ForRangeNode* forRangeNode) {
 
     std::string loopType = "int32_t";
 
-    try {
-        size_t position = 0;
-        long long stopValue = std::stoll(stop, &position);
-
-        if (position == stop.size() && stopValue >= 0) {
-            if (stopValue <= 250) {
-                loopType = "int8_t";
-            } else if (stopValue <= 65530) {
-                loopType = "int16_t";
-            }
-        }
-    } catch (...) {
-        loopType = "int";
-    }
-
     auto isLiteral = [](ExpressionNode* node) noexcept -> bool {
         return dynamic_cast<LiteralNode*>(node) != nullptr;
     };
@@ -1049,7 +1079,9 @@ void XTENSABackend::visit(ForRangeNode* forRangeNode) {
         stepExpression = stepVar;
     }
 
-    output << "for (" << loopType << " " << varName << " = " << start << "; " << varName << " < " << stopExpression << "; " << varName << " += " << stepExpression << ") {\n";
+    std::string condition = "((" + stepExpression + ") > 0 ? " + varName + " < " + stopExpression + " : " + varName + " > " + stopExpression + ")";
+
+    output << "for (" << loopType << " " << varName << " = " << start << "; " << condition << "; " << varName << " += (" << stepExpression << ")) {\n";
 
     for (const auto& node : body) {
         node->accept(*this);
