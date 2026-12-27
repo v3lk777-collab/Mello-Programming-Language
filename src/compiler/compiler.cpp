@@ -13,7 +13,9 @@
 
 #include "lexer.hpp"
 #include "parser.hpp"
+
 #include "module_loader.hpp"
+
 #include "semantic_analyzer.hpp"
 
 #include "visitor.hpp"
@@ -34,7 +36,6 @@
 #include <iostream>
 #include <iterator>
 #include <filesystem>
-#include <unordered_set>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -92,10 +93,6 @@ const std::string ARDUINO_CLI_PATH = (baseDirectory / "bin" / "linux" / "arduino
 const std::string CLANG_FORMAT_PATH = (baseDirectory / "bin" / "linux" / "clang-format").string();
 #endif
 
-const std::unordered_set<std::string> SUPPORTED_BOARDS = {
-    "uno", "nano", "esp32", "esp32c3"
-};
-
 std::string Compiler::getComputerCoreNumber() {
     unsigned int coreCount = std::thread::hardware_concurrency();
 
@@ -131,11 +128,13 @@ std::filesystem::path Compiler::getTempSketchDir() {
     return std::filesystem::temp_directory_path() / /* uuid */ "output";
 }
 
-bool Compiler::runShellCommand(const std::string& command, const std::string& successMessage, const std::string& failMessage) {
+bool Compiler::runCommand(const std::string& command, const std::string& successMessage, const std::string& failMessage) {
     int runStatue = std::system(command.c_str());
 
     if (runStatue == 0) {
-        std::cout << successMessage << "\n";
+        if (!successMessage.empty()) {
+            std::cout << successMessage << "\n";
+        }
 
         return true;
     } else {
@@ -151,7 +150,8 @@ bool Compiler::installLibraries() {
     }
 
     std::string command = ARDUINO_CLI_PATH + " lib list > \"" + (sketchDir / "libs.txt").string() + "\"";
-    std::system(command.c_str());
+
+    runCommand(command, "", "");
 
     std::unordered_set<std::string> installedLibraries;
 
@@ -181,6 +181,7 @@ bool Compiler::installLibraries() {
     }
     
     std::cout << "Finished checking libraries." << "\n";
+
     return true;
 }
 
@@ -188,18 +189,20 @@ bool Compiler::compileCode() {
     std::cout << "Starting code compilation...\n" << std::flush;
 
     bool isEsp32 = (boardType == "esp32" || boardType.starts_with("esp32"));
+
     std::string fqbn = isEsp32 ? ("esp32:esp32:" + boardType) : ("arduino:avr:" + boardType);
 
     std::string compileCommand = ARDUINO_CLI_PATH + " compile --fqbn " + fqbn + " --build-property \"compiler.cpp.extra_flags=-std=gnu++14\"" + " --build-path \"" + sketchDir.string() + "/build_cache\"" + " --jobs " + getComputerCoreNumber() + " \"" + sketchDir.string() + "\"";
 
-    return runShellCommand(compileCommand, "Compilation successful!", "Compilation failed!");
+    return runCommand(compileCommand, "Compilation successful!", "Compilation failed!");
 }
 
 std::string Compiler::findArduinoBoard() {
     std::filesystem::path portsFilePath = std::filesystem::temp_directory_path() / "ports.txt";
 
     std::string listCommand = ARDUINO_CLI_PATH + " board list --format json > \"" + portsFilePath.string() + "\"";
-    system(listCommand.c_str());
+
+    runCommand(listCommand.c_str(), "", "");
 
     std::ifstream portsFile(portsFilePath.string());
     std::string line;
@@ -250,11 +253,12 @@ bool Compiler::uploadCode() {
     std::cout << "Uploading code to the board..." << "\n";
 
     bool isEsp32 = (boardType == "esp32" || boardType.starts_with("esp32"));
+
     std::string fqbn = isEsp32 ? ("esp32:esp32:" + boardType) : ("arduino:avr:" + boardType);
 
     std::string uploadCommand = ARDUINO_CLI_PATH + " upload -p " + detectedPort + " --fqbn " + fqbn + " --build-path \"" + sketchDir.string() + "/build_cache\"" + " \"" + sketchDir.string() + "\"";
 
-    return runShellCommand(uploadCommand, "Upload successful!", "Upload failed! Check connection.");
+    return runCommand(uploadCommand, "Upload successful!", "Upload failed! Check connection.");
 }
 
 void Compiler::printSketchFileCode(std::filesystem::path inoFilePath) {
@@ -458,7 +462,7 @@ bool Compiler::runCompiler(int argc, char* argv[]) {
     if (std::filesystem::exists(CLANG_FORMAT_PATH)) {
         std::string formatCommand = CLANG_FORMAT_PATH + " --style=Google -i \"" + inoFilePath.string() + "\"";
 
-        std::system(formatCommand.c_str());
+        runCommand(formatCommand.c_str(), "", "Warning: clang-format not found locally, skipping formatting.");
     } else {
         std::cerr << "Warning: clang-format not found locally, skipping formatting.\n";
     }

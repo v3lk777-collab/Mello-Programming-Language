@@ -13,6 +13,7 @@
 
 #include <string>
 #include <filesystem>
+#include <unordered_set>
 
 inline std::string melloSourceFileName;
 
@@ -21,13 +22,18 @@ private:
     std::string boardType = "uno";
     std::filesystem::path sketchDir;
 
+    const std::unordered_set<std::string> SUPPORTED_BOARDS = {
+        "uno", "nano", "esp32", "esp32c3"
+    };
+
 private:
     void printSketchFileCode(std::filesystem::path inoFilePath);
 
 private:
     std::string getComputerCoreNumber();
     std::filesystem::path getTempSketchDir();
-    bool runShellCommand(const std::string& command, const std::string& successMessage, const std::string& failMessage);
+
+    bool runCommand(const std::string& command, const std::string& successMessage, const std::string& failMessage);
 
 private:
     std::string findArduinoBoard();
