@@ -320,6 +320,7 @@ bool Compiler::runCompiler(int argc, char* argv[]) {
     }
     
     std::vector<std::unique_ptr<ASTNode>> program;
+
     std::vector<std::unique_ptr<ASTNode>> stdLibProgram;
 
     try {
@@ -333,10 +334,10 @@ bool Compiler::runCompiler(int argc, char* argv[]) {
             return false;
         }
 
-        std::string sourceDir = std::filesystem::path(filePath).parent_path().string();
+        std::string sourceDirectory = std::filesystem::path(filePath).parent_path().string();
 
         for (const auto& stdLib : includedStdLibs) {
-            ModuleLoader moduleLoader(stdLib, sourceDir);
+            ModuleLoader moduleLoader(stdLib, sourceDirectory);
 
             auto moduleNodes = moduleLoader.load();
 
@@ -346,7 +347,7 @@ bool Compiler::runCompiler(int argc, char* argv[]) {
         }
 
         for (const auto& module : userIncludedFiles) {
-            ModuleLoader moduleLoader(module, sourceDir);
+            ModuleLoader moduleLoader(module, sourceDirectory);
 
             auto moduleNodes = moduleLoader.load();
 
