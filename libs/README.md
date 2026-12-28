@@ -7,7 +7,7 @@
 An I2C character LCD driver (`LCD(sda, scl, lcd_rows, lcd_columns)`) for 16×2 and 20×4 displays via PCF8574.
 
 | Method | Description |
-|---|---|
+| :--- | :--- |
 | `print(text)` | Prints text at the current cursor position with automatic line wrapping |
 | `println(text)` | Prints text and moves the cursor to the beginning of the next row |
 | `set_cursor(col, row)` | Moves the cursor to a specific column and row |
@@ -19,7 +19,7 @@ An I2C character LCD driver (`LCD(sda, scl, lcd_rows, lcd_columns)`) for 16×2 a
 A 128×64 I2C OLED display driver (`SSD1306(sda, scl)`) with a built-in 5×7 ASCII font.
 
 | Method | Description |
-|---|---|
+| :--- | :--- |
 | `print(text)` / `println(text)` | Prints text with automatic cursor tracking and page wrapping |
 | `draw_char(c, column, page)` | Draws a single ASCII character at a specific column (`0..122`) and page (`0..7`) |
 | `draw_line(page)` | Draws a horizontal divider line across the specified page (`0..7`) |
@@ -34,7 +34,7 @@ A 128×64 I2C OLED display driver (`SSD1306(sda, scl)`) with a built-in 5×7 ASC
 A software PWM servo motor driver (`Servo(pin)`).
 
 | Method | Description |
-|---|---|
+| :--- | :--- |
 | `write(angle)` | Clamps `angle` to `0..180` degrees and drives the servo to that position |
 | `refresh(angle)` | Sends a single PWM refresh pulse for the given `angle` (`0..180`) |
 | `read_angle()` | Returns the last written servo angle (`int`) |
@@ -44,7 +44,7 @@ A software PWM servo motor driver (`Servo(pin)`).
 An HC-SR04 ultrasonic distance sensor driver (`Ultrasonic(trig, echo)`).
 
 | Method | Description |
-|---|---|
+| :--- | :--- |
 | `distance_cm()` | Measures distance in centimeters (`float`), or returns `-1.0` on timeout |
 | `distance_inch()` | Measures distance in inches (`float`), or returns `-1.0` on timeout |
 | `is_closer_than(limit_cm)` | Returns `true` if an object is detected within `limit_cm` centimeters |
@@ -90,7 +90,7 @@ A 6-axis accelerometer and gyroscope driver (`MPU6050(sda, scl)`) built natively
 A compile-time hardware, chip, and architecture detection library written natively in Mello using preprocessor checks (`defined`), allowing drivers to adapt automatically across AVR and ESP32 targets.
 
 | Function | Description |
-|---|---|
+| :--- | :--- |
 | `is_avr()` | Returns `true` if compiling for an AVR target (e.g., Arduino Uno/Nano/Mega) |
 | `is_xtensa()` | Returns `true` if targeting an Xtensa-based MCU (e.g., ESP32, ESP32-S2, ESP32-S3) |
 | `is_riscv()` | Returns `true` if targeting a RISC-V MCU (e.g., ESP32-C3, ESP32-C6) |
@@ -107,7 +107,7 @@ A compile-time hardware, chip, and architecture detection library written native
 A dual-axis analog joystick driver (`Joystick(vrx, vry, sw)`) with automatic center calibration, deadzone filtering, and cross-platform ADC scaling via `platform`.
 
 | Method | Description |
-|---|---|
+| :--- | :--- |
 | `calibrate()` | Captures the resting center values for both X and Y axes |
 | `set_deadzone(dz)` | Sets the neutral deadzone threshold around the center position |
 | `get_x()` / `get_y()` | Returns calibrated, deadzone-filtered axis positions scaled from `-100` to `+100` |
@@ -128,3 +128,13 @@ A lightweight NMEA 0183 GPS receiver driver (`GPS(rx)`) with built-in software s
 | `get_speed_kmh()` | Returns ground speed in kilometers per hour (`float`) |
 | `get_altitude()` | Returns altitude above mean sea level in meters (`float`) |
 | `get_satellites()` | Returns the number of tracked satellites in view (`int`) |
+
+### `keypad`
+
+A hardware driver library for 4x4 matrix keypads written natively in Mello, featuring built-in 20ms debouncing, key state tracking to prevent duplicate reads, and blocking or non-blocking key scanning.
+
+| Method | Description |
+| :--- | :--- |
+| `Keypad(r1, r2, r3, r4, c1, c2, c3, c4)` | Initializes the 4x4 matrix keypad with the specified row (`r1`–`r4`) and column (`c1`–`c4`) GPIO pins |
+| `get_key()` | Performs a non-blocking scan of the keypad matrix and returns the newly pressed character (or `0` if no new key is pressed) |
+| `wait_for_key()` | Blocks execution until a new key is pressed and returns its mapped character (`'0'`–`'9'`, `'A'`–`'D'`, `'*'`, `'#'`) |
