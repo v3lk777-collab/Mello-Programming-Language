@@ -24,7 +24,7 @@ inline const std::unordered_set<std::string> keywordsList = {
     "every", "while", "for", "in", "repeat", "on_press", "toggle", "break", "continue",
     "sleep", "pass", "int", "str", "float", "char", "bool", "void", "any", "true", "false",
     "save_memory", "read_memory", "HIGH", "LOW", "millis", "wait_ms", "pin_mode", "module",
-    "class"
+    "class", "defined"
 };
 
 inline const std::unordered_set<std::string> serialKeywordsList = {
