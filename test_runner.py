@@ -137,8 +137,4 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
 
-    try:
-        main(args.board)
-
-    except KeyboardInterrupt:
-        print(f"[{YELLOW}!{RESET}] Build interrupted by user.")
+    main(args.board)
