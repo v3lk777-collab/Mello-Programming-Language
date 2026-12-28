@@ -22,19 +22,20 @@ class ASTNode;
 
 class ModuleLoader {
 private:
-    std::string sourceDir;
+    std::string sourceDirectory;
     std::string moduleName;
 
 private:
     inline static std::vector<std::string> loadedModules;
 
 public:
-    ModuleLoader(std::string moduleName, std::string sourceDir)
-        : moduleName(std::move(moduleName)), sourceDir(std::move(sourceDir)) {}
+    ModuleLoader(std::string moduleName, std::string sourceDirectory)
+        : moduleName(std::move(moduleName)), sourceDirectory(std::move(sourceDirectory)) {}
 
 private:
-    std::filesystem::path getBaseDirectory();
     std::filesystem::path searchForFile(const std::filesystem::path& directory, const std::string& fileName);
+
+    bool existsCaseSensitive(const std::filesystem::path& target);
 
 public:
     std::vector<std::unique_ptr<ASTNode>> load();

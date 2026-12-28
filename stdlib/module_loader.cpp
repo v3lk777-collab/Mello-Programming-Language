@@ -21,7 +21,6 @@
 #include <fstream>
 #include <sstream>
 #include <iostream>
-#include <algorithm>
 
 std::filesystem::path ModuleLoader::searchForFile(const std::filesystem::path& directory, const std::string& fileName) {
     try {
@@ -39,8 +38,24 @@ std::filesystem::path ModuleLoader::searchForFile(const std::filesystem::path& d
     return {};
 }
 
+bool ModuleLoader::existsCaseSensitive(const std::filesystem::path& target) {
+    std::error_code errorCode;
+
+    if (!std::filesystem::exists(target, errorCode)) {
+        return false;
+    }
+
+    std::filesystem::path canonicalPath = std::filesystem::canonical(target, errorCode);
+
+    if (errorCode) {
+        return false;
+    }
+
+    return canonicalPath.filename() == target.filename();
+}
+
 std::vector<std::unique_ptr<ASTNode>> ModuleLoader::load() {
-    if (std::find(loadedModules.begin(), loadedModules.end(), moduleName) != loadedModules.end()) {
+    if (std::ranges::contains(loadedModules, moduleName)) {
         return {};
     }
 
@@ -53,10 +68,10 @@ std::vector<std::unique_ptr<ASTNode>> ModuleLoader::load() {
         } else {
             path = baseDirectory / "stdlib" / moduleName / (moduleName + ".mello");
         }
-    } else if (std::filesystem::exists(baseDirectory / "libs"/ (moduleName + ".mello"))) {
+    } else if (existsCaseSensitive(baseDirectory / "libs"/ (moduleName + ".mello"))) {
         path = baseDirectory / "libs" / (moduleName + ".mello");
     } else {
-        std::filesystem::path directory = sourceDir.empty() ? std::filesystem::path(".") : std::filesystem::path(sourceDir);
+        std::filesystem::path directory = sourceDirectory.empty() ? std::filesystem::path(".") : std::filesystem::path(sourceDirectory);
 
         path = searchForFile(directory, moduleName + ".mello");
     }
@@ -78,6 +93,7 @@ std::vector<std::unique_ptr<ASTNode>> ModuleLoader::load() {
     std::string sourceCode = buffer.str();
 
     Lexer lexer(sourceCode);
+
     std::vector<Token> tokens = lexer.tokenize();
 
     if (ErrorHandler::hasErrors()) {
@@ -125,7 +141,11 @@ std::vector<std::unique_ptr<ASTNode>> ModuleLoader::load() {
     std::vector<std::unique_ptr<ASTNode>> result;
 
     for (const auto& dependency : dependencies) {
-        ModuleLoader dependencyLoader(dependency, sourceDir);
+        if (std::ranges::contains(loadedModules, dependency)) {
+            continue;
+        }
+
+        ModuleLoader dependencyLoader(dependency, sourceDirectory);
 
         auto dependencyNodes = dependencyLoader.load();
 
