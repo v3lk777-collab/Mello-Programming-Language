@@ -87,14 +87,20 @@ A 6-axis accelerometer and gyroscope driver (`MPU6050(sda, scl)`) built natively
 
 ### `platform`
 
-A runtime hardware architecture detection library written natively in Mello, allowing drivers to adapt automatically between 16-bit AVR and 32-bit ESP32 microcontrollers.
+A compile-time hardware, chip, and architecture detection library written natively in Mello using preprocessor checks (`defined`), allowing drivers to adapt automatically across AVR and ESP32 targets.
 
 | Function | Description |
 |---|---|
-| `is_esp32()` | Returns `true` if running on a 32-bit ESP32 target |
-| `is_avr()` | Returns `true` if running on a 16-bit AVR (Arduino Uno/Nano) target |
-| `get_name()` | Returns `"ESP32"` or `"AVR"` as a string |
-| `get_adc_max()` | Returns the board's maximum ADC resolution (`4095` for ESP32, `1023` for AVR) |
+| `is_avr()` | Returns `true` if compiling for an AVR target (e.g., Arduino Uno/Nano/Mega) |
+| `is_xtensa()` | Returns `true` if targeting an Xtensa-based MCU (e.g., ESP32, ESP32-S2, ESP32-S3) |
+| `is_riscv()` | Returns `true` if targeting a RISC-V MCU (e.g., ESP32-C3, ESP32-C6) |
+| `is_esp32_family()` | Returns `true` if running on any ESP32 family target |
+| `get_chip()` | Returns the detected microcontroller chip name (e.g., `"ESP32-S3"`, `"ESP32-C3"`, `"ATmega328P"`) |
+| `get_board()` | Returns the detected board name (e.g., `"Arduino Uno"`, `"ESP32 Dev Module"`), falling back to `get_chip()` |
+| `get_architecture()` | Returns the CPU architecture (`"AVR"`, `"Xtensa"`, `"RISC-V"`, or `"Unknown"`) |
+| `get_adc_bits()` | Returns the ADC bit resolution (`12` for ESP32 family, `10` for AVR) |
+| `get_adc_max()` | Returns the maximum ADC value (`4095` for ESP32 family, `1023` for AVR) |
+| `has_wifi()` | Returns `true` if the target platform has built-in Wi-Fi support |
 
 ### `joystick`
 
