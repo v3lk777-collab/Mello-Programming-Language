@@ -70,8 +70,10 @@ void AVRBackend::visit(ArrayNode* arrayNode) {
 
         const std::string& first = arrayMembers.front();
 
-        if (!first.empty() && first.front() == '"') {
+        if (first.size() >= 2 && first.front() == '"' && first.back() == '"') {
             return "const char*";
+        } else if (first.size() >= 3 && first.front() == '\'' && first.back() == '\'') {
+            return "char";
         } else if (first == "true" || first == "false") {
             return "bool";
         } else if (first.find('.') != std::string::npos) {
@@ -188,8 +190,6 @@ void AVRBackend::visit(FunctionNode* functionNode) {
         for (const auto& pin : outputPins) {
             if (!inputPins.contains(pin)) {
                 output << "pinMode(" << pin << ", OUTPUT);\n";
-            } else {
-                ErrorHandler::report("Error: This pin is already used as an input pin", pin, currentLine, currentColumn, source);
             }
         }
 
@@ -392,6 +392,18 @@ void AVRBackend::visit(BuiltInFunctionCallNode* builtInFunctionCallNode) {
         }
 
         output << "pinMode(" << pin << ", " << mode << ");";
+    } else if (functionName == "defined") {
+        std::string macroName = argsStr[0];
+
+        std::erase(macroName, '"');
+
+        output << "([]() -> bool {\n";
+        output << "#if defined(" << macroName << ")\n";
+        output << "    return true;\n";
+        output << "#else\n";
+        output << "    return false;\n";
+        output << "#endif\n";
+        output << "})()";
     }
 }
 
@@ -974,7 +986,9 @@ void AVRBackend::visit(ReturnNode* returnNode) {
 
     std::string value = evaluateNode(returnNode->getValue());
 
-    std::erase(value, ';');
+    while (!value.empty() && (value.back() == ';' || value.back() == ' ' || value.back() == '\n')) {
+        value.pop_back();
+    }
 
     output << "return " << value << ";";
 }
