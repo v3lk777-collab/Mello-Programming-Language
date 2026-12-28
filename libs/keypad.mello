@@ -1,0 +1,60 @@
+# Mello Hardware Library - 4x4 Matrix Keypad Driver
+# Copyright (C) 2026 Mohammed Tamer Mohammed Ahmed El-Azab
+
+class Keypad:
+    row_pins = [9, 8, 7, 6]
+    col_pins = [5, 4, 3, 2]
+
+    last_key = 0
+
+    fn __init__(self, r1, r2, r3, r4, c1, c2, c3, c4) -> void:
+        self.row_pins = [r1, r2, r3, r4]
+        self.col_pins = [c1, c2, c3, c4]
+
+        for i in range(4):
+            pin_mode(self.row_pins[i], OUTPUT)
+            write(self.row_pins[i], HIGH)
+            pin_mode(self.col_pins[i], INPUT_PULLUP)
+
+    fn _map_char(self, r, c) -> char:
+        keys = [
+            '1', '2', '3', 'A',
+            '4', '5', '6', 'B',
+            '7', '8', '9', 'C',
+            '*', '0', '#', 'D'
+        ]
+
+        return keys[r * 4 + c]
+
+    fn get_key(self) -> char:
+        for r in range(4):
+            write(self.row_pins[r], LOW)
+
+            for c in range(4):
+                if read(self.col_pins[c]) == LOW:
+                    wait(20)
+
+                    if read(self.col_pins[c]) == LOW:
+                        key = self._map_char(r, c)
+
+                        write(self.row_pins[r], HIGH)
+
+                        if key != self.last_key:
+                            self.last_key = key
+
+                            return key
+
+                        return 0
+
+            write(self.row_pins[r], HIGH)
+
+        self.last_key = 0
+
+        return 0
+
+    fn wait_for_key(self) -> char:
+        while true:
+            key = self.get_key()
+
+            if key != 0:
+                return key
