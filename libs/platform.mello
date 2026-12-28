@@ -1,23 +1,89 @@
 # Mello Standard Library - Hardware Platform Detection
 # Copyright (C) 2026 Mohammed Tamer Mohammed Ahmed El-Azab
 
-fn is_esp32() -> bool:
-    x = 1
-    y = x << 20
-
-    return y > 0
-
 fn is_avr() -> bool:
-    return not is_esp32()
+    return defined("__AVR__") or defined("ARDUINO_ARCH_AVR")
 
-fn get_name() -> str:
-    if is_esp32():
+fn is_xtensa() -> bool:
+    return defined("__XTENSA__")
+
+fn is_riscv() -> bool:
+    return defined("__riscv")
+
+fn is_esp32_family() -> bool:
+    return defined("ESP32") or defined("ARDUINO_ARCH_ESP32")
+
+fn get_chip() -> str:
+    if defined("CONFIG_IDF_TARGET_ESP32S3"):
+        return "ESP32-S3"
+
+    if defined("CONFIG_IDF_TARGET_ESP32C3"):
+        return "ESP32-C3"
+
+    if defined("CONFIG_IDF_TARGET_ESP32C6"):
+        return "ESP32-C6"
+
+    if defined("CONFIG_IDF_TARGET_ESP32S2"):
+        return "ESP32-S2"
+
+    if defined("ESP32"):
         return "ESP32"
 
-    return "AVR"
+    if defined("__AVR_ATmega328P__"):
+        return "ATmega328P"
+
+    if defined("__AVR_ATmega2560__"):
+        return "ATmega2560"
+
+    if defined("__AVR_ATmega32U4__"):
+        return "ATmega32U4"
+
+    return "Generic"
+
+fn get_board() -> str:
+    if defined("ARDUINO_AVR_UNO"):
+        return "Arduino Uno"
+
+    if defined("ARDUINO_AVR_NANO"):
+        return "Arduino Nano"
+
+    if defined("ARDUINO_AVR_MEGA2560"):
+        return "Arduino Mega 2560"
+
+    if defined("ARDUINO_ESP32_DEV"):
+        return "ESP32 Dev Module"
+
+    if defined("ARDUINO_ESP32S3_DEV"):
+        return "ESP32-S3 Dev Module"
+
+    if defined("ARDUINO_ESP32C3_DEV"):
+        return "ESP32-C3 Dev Module"
+
+    return get_chip()
+
+fn get_architecture() -> str:
+    if is_avr():
+        return "AVR"
+
+    if is_xtensa():
+        return "Xtensa"
+
+    if is_riscv():
+        return "RISC-V"
+
+    return "Unknown"
+
+fn get_adc_bits() -> int:
+    if is_esp32_family():
+        return 12
+
+    return 10
 
 fn get_adc_max() -> int:
-    if is_esp32():
+    if is_esp32_family():
         return 4095
 
     return 1023
+
+fn has_wifi() -> bool:
+    return is_esp32_family() or defined("ESP8266") or defined("ARDUINO_SAMD_MKRWIFI1010")
