@@ -78,7 +78,7 @@ std::vector<std::unique_ptr<ASTNode>> ModuleLoader::load() {
 
     std::ifstream moduleFile(path);
 
-    if (!moduleFile.is_open()) {
+    if (!moduleFile.is_open()) [[unlikely]] {
         ErrorHandler::report("Can't open '" + moduleName + "' standard library file", "", 0, 0, "");
 
         return {};
@@ -96,7 +96,7 @@ std::vector<std::unique_ptr<ASTNode>> ModuleLoader::load() {
 
     std::vector<Token> tokens = lexer.tokenize();
 
-    if (ErrorHandler::hasErrors()) {
+    if (ErrorHandler::hasErrors()) [[unlikely]] {
         ErrorHandler::showErrors();
 
         return {};
@@ -109,7 +109,7 @@ std::vector<std::unique_ptr<ASTNode>> ModuleLoader::load() {
 
         program = parser.parse();
 
-        if (ErrorHandler::hasErrors()) {
+        if (ErrorHandler::hasErrors()) [[unlikely]] {
             ErrorHandler::showErrors();
 
             return {};

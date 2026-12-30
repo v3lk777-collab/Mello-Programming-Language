@@ -20,7 +20,7 @@ inline std::string melloSourceFileName;
 class Compiler {
 private:
     std::string boardType = "uno";
-    std::filesystem::path sketchDir;
+    std::filesystem::path sketchDirectory;
 
     const std::unordered_set<std::string> SUPPORTED_BOARDS = {
         "uno", "nano", "esp32", "esp32c3"
@@ -31,7 +31,7 @@ private:
 
 private:
     std::string getComputerCoreNumber();
-    std::filesystem::path getTempSketchDir();
+    std::filesystem::path getTempsketchDirectory();
 
     bool runCommand(const std::string& command, const std::string& successMessage, const std::string& failMessage);
 
@@ -51,5 +51,5 @@ public:
     static std::filesystem::path getBaseDirectory();
 
 public:
-    bool run(int argc, char* argv[]);
+    [[nodiscard]] bool run(int argc, char* argv[]);
 };

@@ -11,12 +11,26 @@
 
 #include "compiler.hpp"
 
-int main(int argc, char* argv[]) {
-    Compiler compiler;
+#include <print>
+#include <cstdlib>
+#include <exception>
 
-    if (!compiler.run(argc, argv)) {
+int main(int argc, char* argv[]) {
+    try {
+        Compiler compiler;
+
+        if (!compiler.run(argc, argv)) [[unlikely]] {
+            return EXIT_FAILURE;
+        }
+
+        return EXIT_SUCCESS;
+    } catch (const std::exception& error) {
+        std::println(stderr, "Fatal internal compiler error: {}", error.what());
+
+        return EXIT_FAILURE;
+    } catch (...) {
+        std::println(stderr, "Fatal unknown internal compiler error.");
+
         return EXIT_FAILURE;
     }
-
-    return EXIT_SUCCESS;
 }

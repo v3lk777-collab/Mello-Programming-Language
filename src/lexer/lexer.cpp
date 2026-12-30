@@ -81,6 +81,8 @@ bool Lexer::fileIsEmpty() {
 std::vector<Token> Lexer::tokenize() {
     std::vector<Token> tokens;
 
+    tokens.reserve(length / 4);
+
     while (current != '\0') {
         if (isStartOfLine) {
             int currentIndex = 0;
@@ -120,7 +122,7 @@ std::vector<Token> Lexer::tokenize() {
                     tokens.emplace_back(TokenType::DEDENT, "", line, column, source);
                 }
 
-                if (indentationStack.empty() || indentationStack.back() != currentIndex) {
+                if (indentationStack.empty() || indentationStack.back() != currentIndex) [[unlikely]] {
                     ErrorHandler::report("Indentation Error: Unindent does not match any outer level", "", line, column, source);
                 }
             }
@@ -477,7 +479,7 @@ std::vector<Token> Lexer::tokenize() {
             continue;
         }
 
-        ErrorHandler::report("Unknown character", std::string(1, current), line, column, source);
+        [[unlikely]] ErrorHandler::report("Unknown character", std::string(1, current), line, column, source);
 
         advance(); 
     }

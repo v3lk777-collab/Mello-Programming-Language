@@ -13,8 +13,9 @@
 
 #include "utils.hpp"
 #include "lexer.hpp"
-#include "visitor.hpp"
 #include "module_loader.hpp"
+
+#include "visitor.hpp"
 
 #include <array>
 #include <sstream>

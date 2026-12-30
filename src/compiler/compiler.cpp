@@ -24,13 +24,13 @@
 #include "xtensa_backend.hpp"
 #include "riscv_backend.hpp"
 
+#include <print>
 #include <thread>
 #include <vector>
 #include <random>
 #include <format>
 #include <memory>
 #include <string>
-#include <iomanip>
 #include <fstream>
 #include <cstdlib>
 #include <iostream>
@@ -103,7 +103,7 @@ std::string Compiler::getComputerCoreNumber() {
     return std::to_string(coreCount);
 }
 
-std::filesystem::path Compiler::getTempSketchDir() {
+std::filesystem::path Compiler::getTempsketchDirectory() {
     /*
     std::random_device rd;
     std::mt19937_64 generator(rd());
@@ -133,12 +133,12 @@ bool Compiler::runCommand(const std::string& command, const std::string& success
 
     if (runStatue == 0) {
         if (!successMessage.empty()) {
-            std::cout << successMessage << "\n";
+            std::println("{}", successMessage);
         }
 
         return true;
     } else {
-        std::cout << failMessage << "\n";
+        std::println("{}", failMessage);
 
         return false;
     }
@@ -149,20 +149,20 @@ bool Compiler::installLibraries() {
         return true; 
     }
 
-    std::string command = ARDUINO_CLI_PATH + " lib list > \"" + (sketchDir / "libs.txt").string() + "\"";
+    std::string command = ARDUINO_CLI_PATH + " lib list > \"" + (sketchDirectory / "libs.txt").string() + "\"";
 
     runCommand(command, "", "");
 
     std::unordered_set<std::string> installedLibraries;
 
-    std::ifstream file(sketchDir / "libs.txt");
+    std::ifstream file(sketchDirectory / "libs.txt");
     std::string line;
 
     while (std::getline(file, line)) {
         installedLibraries.insert(line);
     }
 
-    std::cout << "Checking and installing required libraries...\n" << std::flush;
+    std::println("Checking and installing required libraries...");
     
     for (const auto& lib : includedLibraries) {
         if (installedLibraries.contains(lib)) {
@@ -171,28 +171,26 @@ bool Compiler::installLibraries() {
 
         if (!lib.starts_with("avr") && lib != "EEPROM") {
             std::string installLibrariesCommand = ARDUINO_CLI_PATH + " lib install \"" + lib + "\"";
-        
-            int status = system(installLibrariesCommand.c_str());
 
-            if (status != 0) {
+            if (!runCommand(installLibrariesCommand.c_str(), "", "")) {
                 std::cerr << "Warning: Failed to install '" << lib << "'. It might be built-in or the name is incorrect." << "\n";
             }
         }
     }
     
-    std::cout << "Finished checking libraries." << "\n";
+    std::println("Finished checking libraries.");
 
     return true;
 }
 
 bool Compiler::compileCode() {
-    std::cout << "Starting code compilation...\n" << std::flush;
+    std::println("Starting code compilation...");
 
     bool isEsp32 = (boardType == "esp32" || boardType.starts_with("esp32"));
 
     std::string fqbn = isEsp32 ? ("esp32:esp32:" + boardType) : ("arduino:avr:" + boardType);
 
-    std::string compileCommand = ARDUINO_CLI_PATH + " compile --fqbn " + fqbn + " --build-property \"compiler.cpp.extra_flags=-std=gnu++14\"" + " --build-path \"" + sketchDir.string() + "/build_cache\"" + " --jobs " + getComputerCoreNumber() + " \"" + sketchDir.string() + "\"";
+    std::string compileCommand = ARDUINO_CLI_PATH + " compile --fqbn " + fqbn + " --build-property \"compiler.cpp.extra_flags=-std=gnu++14\"" + " --build-path \"" + sketchDirectory.string() + "/build_cache\"" + " --jobs " + getComputerCoreNumber() + " \"" + sketchDirectory.string() + "\"";
 
     return runCommand(compileCommand, "Compilation successful!", "Compilation failed!");
 }
@@ -220,6 +218,7 @@ std::string Compiler::findArduinoBoard() {
 
                     if (end != std::string::npos) {
                         detectedPort = line.substr(start + 1, end - start - 1);
+
                         break; 
                     }
                 }
@@ -231,7 +230,7 @@ std::string Compiler::findArduinoBoard() {
         std::filesystem::remove(portsFilePath); 
     }
 
-    if (detectedPort.empty()) {
+    if (detectedPort.empty()) [[unlikely]] {
         std::cerr << "No board detected! Please connect your board." << "\n";
 
         return "";
@@ -241,22 +240,22 @@ std::string Compiler::findArduinoBoard() {
 }
 
 bool Compiler::uploadCode() {
-    std::cout << "Searching for connected boards...\n" << std::flush;
+    std::println("Searching for connected boards...");
 
     std::string detectedPort = findArduinoBoard();
 
-    if (detectedPort.empty()) {
+    if (detectedPort.empty()) [[unlikely]] {
         return false;
     }
 
-    std::cout << "Found Arduino on port: " << detectedPort << "\n";
-    std::cout << "Uploading code to the board..." << "\n";
+    std::println("Found Arduino on port: {}", detectedPort);
+    std::println("Uploading code to the board...");
 
     bool isEsp32 = (boardType == "esp32" || boardType.starts_with("esp32"));
 
     std::string fqbn = isEsp32 ? ("esp32:esp32:" + boardType) : ("arduino:avr:" + boardType);
 
-    std::string uploadCommand = ARDUINO_CLI_PATH + " upload -p " + detectedPort + " --fqbn " + fqbn + " --build-path \"" + sketchDir.string() + "/build_cache\"" + " \"" + sketchDir.string() + "\"";
+    std::string uploadCommand = ARDUINO_CLI_PATH + " upload -p " + detectedPort + " --fqbn " + fqbn + " --build-path \"" + sketchDirectory.string() + "/build_cache\"" + " \"" + sketchDirectory.string() + "\"";
 
     return runCommand(uploadCommand, "Upload successful!", "Upload failed! Check connection.");
 }
@@ -268,17 +267,17 @@ void Compiler::printSketchFileCode(std::filesystem::path inoFilePath) {
 
     constexpr char BORDER[] = "-------------------------------------------------------------------------------------";
 
-    std::cout << BORDER << "\n";
+    std::println("{}", BORDER);
 
     if (sketchCodeFile.is_open()) {
         while (getline(sketchCodeFile, sketchCode)) {
-            std::cout << "| " << std::left << std::setw(82) << sketchCode << "|\n";
+            std::println("| {:<82}|", sketchCode);
         }
     } else {
         std::cerr << "Warning: Cann't open the sketch code file\n";
     }
 
-    std::cout << BORDER << "\n";
+    std::println("{}", BORDER);
 
     sketchCodeFile.close();
 }
@@ -290,8 +289,9 @@ bool Compiler::runCompiler(int argc, char* argv[]) {
         filePath = argv[1];
     }
 
-    if (filePath.empty()) {
-        std::cout << "Enter the Mello file path: ";
+    if (filePath.empty()) [[unlikely]] {
+        std::println("Enter the Mello file path: ");
+
         std::cin >> filePath;
     }
 
@@ -299,7 +299,7 @@ bool Compiler::runCompiler(int argc, char* argv[]) {
 
     std::ifstream file(filePath);
 
-    if (!file.is_open()) {
+    if (!file.is_open()) [[unlikely]] {
         std::cerr << "Error: Could not open file " << filePath << "\n";
 
         return false;
@@ -313,7 +313,7 @@ bool Compiler::runCompiler(int argc, char* argv[]) {
 
     std::vector<Token> tokens = lexer.tokenize();
 
-    if (ErrorHandler::hasErrors()) {
+    if (ErrorHandler::hasErrors()) [[unlikely]] {
         ErrorHandler::showErrors();
 
         return false;
@@ -328,7 +328,7 @@ bool Compiler::runCompiler(int argc, char* argv[]) {
 
         program = parser.parse();
 
-        if (ErrorHandler::hasErrors()) {
+        if (ErrorHandler::hasErrors()) [[unlikely]] {
             ErrorHandler::showErrors();
 
             return false;
@@ -366,7 +366,7 @@ bool Compiler::runCompiler(int argc, char* argv[]) {
             analyzer.analyzeNode(node.get());
         }
 
-        if (ErrorHandler::hasErrors()) {
+        if (ErrorHandler::hasErrors()) [[unlikely]] {
             ErrorHandler::showErrors();
 
             return false;
@@ -381,14 +381,14 @@ bool Compiler::runCompiler(int argc, char* argv[]) {
         return false;
     }
 
-    sketchDir = getTempSketchDir();
+    sketchDirectory = getTempsketchDirectory();
 
-    std::filesystem::create_directories(sketchDir);
-    std::filesystem::path inoFilePath = sketchDir / (sketchDir.filename().string() + ".ino");
+    std::filesystem::create_directories(sketchDirectory);
+    std::filesystem::path inoFilePath = sketchDirectory / (sketchDirectory.filename().string() + ".ino");
 
     std::ofstream outputFile(inoFilePath.string());
 
-    if (!outputFile.is_open()) {
+    if (!outputFile.is_open()) [[unlikely]] {
         std::cerr << "Error: Could not open output file." << "\n";
 
         return false;
@@ -424,7 +424,7 @@ bool Compiler::runCompiler(int argc, char* argv[]) {
 
             if (SUPPORTED_BOARDS.contains(board)) {
                 boardType = std::move(board);
-            } else {
+            } else [[unlikely]] {
                 std::cerr << "Warning: There is no argument called '" << argument << "'\n";
             }
         }
@@ -438,7 +438,7 @@ bool Compiler::runCompiler(int argc, char* argv[]) {
         backend = std::make_unique<XTENSABackend>();
     } else if (boardType == "esp32c3") {
         backend = std::make_unique<RISCVBackend>();
-    } else {
+    } else [[unlikely]] {
         std::cerr << "Unsupported board type.\n";
 
         return false;
@@ -446,7 +446,7 @@ bool Compiler::runCompiler(int argc, char* argv[]) {
 
     outputFile << backend->generate(stdLibProgram, program);
 
-    if (ErrorHandler::hasErrors()) {
+    if (ErrorHandler::hasErrors()) [[unlikely]] {
         ErrorHandler::showErrors();
 
         return false;
@@ -454,7 +454,7 @@ bool Compiler::runCompiler(int argc, char* argv[]) {
 
     outputFile.close();
 
-    if (!std::filesystem::exists(ARDUINO_CLI_PATH)) {
+    if (!std::filesystem::exists(ARDUINO_CLI_PATH)) [[unlikely]] {
         std::cerr << "Error: arduino-cli.exe not found at the specified path.\n";
 
         return false;
@@ -464,7 +464,7 @@ bool Compiler::runCompiler(int argc, char* argv[]) {
         std::string formatCommand = CLANG_FORMAT_PATH + " --style=Google -i \"" + inoFilePath.string() + "\"";
 
         runCommand(formatCommand.c_str(), "", "Warning: clang-format not found locally, skipping formatting.");
-    } else {
+    } else [[unlikely]] {
         std::cerr << "Warning: clang-format not found locally, skipping formatting.\n";
     }
 
@@ -481,13 +481,13 @@ bool Compiler::runCompiler(int argc, char* argv[]) {
     bool compiledSuccessfully = isCompileCode ? compileCode() : false;
 
     if (compiledSuccessfully && isUpload) {
-        if (!uploadCode()) {
+        if (!uploadCode()) [[unlikely]] {
             return false;
         }
     }
 
     if (!isSaveSketchCodeDir) {
-        for (const auto& entry : std::filesystem::directory_iterator(sketchDir)) {
+        for (const auto& entry : std::filesystem::directory_iterator(sketchDirectory)) {
             if (entry.path().filename() == "build_cache" && !isShouldDeleteCache) {
                 continue;
             }
@@ -495,16 +495,16 @@ bool Compiler::runCompiler(int argc, char* argv[]) {
             std::filesystem::remove_all(entry.path());
         }
     } else {
-        std::cout << "Transpiled Arduino C++ code saved inside: " << sketchDir << "\n";
+        std::println("Transpiled Arduino C++ code saved inside: {}", sketchDirectory.string());
     }
 
     if (isShouldDeleteCache) {
-        std::filesystem::remove_all(sketchDir);
+        std::filesystem::remove_all(sketchDirectory);
     }
 
     return !isCompileCode || compiledSuccessfully;
 }
 
-bool Compiler::run(int argc, char* argv[]) {
+[[nodiscard]] bool Compiler::run(int argc, char* argv[]) {
     return runCompiler(argc, argv);
 }

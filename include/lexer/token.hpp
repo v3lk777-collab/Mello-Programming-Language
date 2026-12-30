@@ -65,7 +65,9 @@ enum class TokenType {
 struct Token {
     int line;
     int column;
+
     TokenType type;
+
     std::string value;
     std::string source;
 
