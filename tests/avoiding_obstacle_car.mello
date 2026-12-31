@@ -1,71 +1,74 @@
+use ultrasonic
+
 ENA = 5
 ENB = 6
+
 IN1 = 7
 IN2 = 8
 IN3 = 9
 IN4 = 10
+
 TRIG = 2
 ECHO = 3
 
-SAFE_DISTANCE = 20
+SAFE_DISTANCE = 25
+
+sensor = ultrasonic.Ultrasonic(TRIG, ECHO)
 
 fn forward():
     turn_on(IN1)
     turn_off(IN2)
     turn_on(IN3)
     turn_off(IN4)
-    write(ENA, 180)
-    write(ENB, 180)
 
 fn backward():
     turn_off(IN1)
     turn_on(IN2)
     turn_off(IN3)
     turn_on(IN4)
-    write(ENA, 180)
-    write(ENB, 180)
 
-fn turn_right():
+fn right():
+    turn_off(IN1)
+    turn_on(IN2)
+    turn_on(IN3)
+    turn_off(IN4)
+
+fn left():
     turn_on(IN1)
     turn_off(IN2)
     turn_off(IN3)
     turn_on(IN4)
-    write(ENA, 180)
-    write(ENB, 180)
 
 fn stop():
     turn_off(IN1)
     turn_off(IN2)
     turn_off(IN3)
     turn_off(IN4)
-    write(ENA, 0)
-    write(ENB, 0)
+
+fn start():
+    write(ENA, 200)
+    write(ENB, 200)
+    stop()
 
 fn loop():
-    every 50:
-        turn_off(TRIG)
-        wait(2)
-        turn_on(TRIG)
-        wait(10)
-        turn_off(TRIG)
+    dist = sensor.distance_cm()
 
-        t = pulse_in(ECHO, HIGH, 3s)
+    if dist > SAFE_DISTANCE or dist <= 2:
+        forward()
 
-        distance = t * 0.034 / 2
+    else:
+        stop()
+        wait(60)
 
-        serial.println(distance)
+        backward()
+        wait(400)
 
-        if distance == 0:
-            stop()
+        stop()
+        wait(200)
 
-        elif distance > SAFE_DISTANCE:
-            forward()
+        right()
+        wait(500)
 
-        else:
-            stop()
-            wait(200)
-            backward()
-            wait(400)
-            turn_right()
-            wait(450)
-            stop()
+        stop()
+
+    wait(50)
