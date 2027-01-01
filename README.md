@@ -109,7 +109,8 @@ During AST traversal, Mello resolves variable scoping and detects auto-pin assig
 ### Phase D: Target-Specific Code Generation (Backends)
 The compiler selects a backend according to the requested target:
 - **`AVRBackend`** generates C++ code for AVR-based boards such as the Arduino Uno and Nano.
-- **`ESP32Backend`** generates C++ code for ESP32-based boards.
+- **`XTENSABackend`** generates C++ code for XTENS-based boards.
+- **`RISCVBackend`** generates C++ code for RISC-V-based boards.
 
 Each backend handles target-specific code generation directly from the compiler's AST, keeping hardware-specific generation logic separate from the language's frontend and making it easier to support additional embedded platforms.
 
