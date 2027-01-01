@@ -11,6 +11,9 @@ IN4 = 10
 TRIG = 2
 ECHO = 3
 
+redLED = 13
+greenLED = 12
+
 SAFE_DISTANCE = 25
 
 sensor = ultrasonic.Ultrasonic(TRIG, ECHO)
@@ -48,27 +51,40 @@ fn stop():
 fn start():
     write(ENA, 200)
     write(ENB, 200)
+    turn_on(redLED)
+    turn_on(greenLED)
     stop()
 
 fn loop():
-    dist = sensor.distance_cm()
+    dist1 = sensor.distance_cm()
 
-    if dist > SAFE_DISTANCE or dist <= 2:
-        forward()
+    if dist1 <= SAFE_DISTANCE and dist1 > 2:
+        wait(30)
+        dist2 = sensor.distance_cm()
 
-    else:
-        stop()
-        wait(60)
+        if dist2 <= SAFE_DISTANCE and dist2 > 2:
+            stop()
 
-        backward()
-        wait(400)
+            turn_off(redLED)
+            turn_on(greenLED)
 
-        stop()
-        wait(200)
+            wait(60)
 
-        right()
-        wait(500)
+            backward()
+            wait(400)
 
-        stop()
+            stop()
+            wait(200)
+
+            right()
+            wait(500)
+
+            stop()
+            wait(100)
+            return
+
+    turn_on(redLED)
+    turn_off(greenLED)
+    forward()
 
     wait(50)
