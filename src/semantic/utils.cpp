@@ -45,7 +45,7 @@ DataType SemanticAnalyzer::mapStringToDataType(const std::string& typeStr) {
     } else if (typeStr == "bool") {
         return DataType::BOOLEAN;
     } else if (typeStr == "void") {
-        return DataType::ANY;
+        return DataType::VOID;
     }
 
     return DataType::ANY;

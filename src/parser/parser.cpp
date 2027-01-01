@@ -953,7 +953,9 @@ std::unique_ptr<ASTNode> Parser::parseControlTransferStatements(const std::strin
 std::unique_ptr<ASTNode> Parser::parseUserFuncDefinition() {
     advance();
 
-    std::string funcName = current.value;
+    const Token functionToken = current;
+
+    std::string funcName = functionToken.value;
 
     advance();
     consume(TokenType::LPAREN, "Expected '(' after function name");
@@ -980,7 +982,7 @@ std::unique_ptr<ASTNode> Parser::parseUserFuncDefinition() {
         returnType = current.value;
 
         if (returnType != "int" && returnType != "str" && returnType != "char" && returnType != "float" && returnType != "bool" && returnType != "any" && returnType != "void") {
-            ErrorHandler::report("Invalid return type for function: " + funcName, current.value, current.line, current.column, this->source);
+            ErrorHandler::report("Invalid return type for function: " + funcName, current.value, functionToken.line, functionToken.column, this->source);
         }
 
         advance();
@@ -1014,15 +1016,15 @@ std::unique_ptr<ASTNode> Parser::parseUserFuncDefinition() {
 
     if (funcName == "loop" || funcName == "start") {
         if (returnType != "void" && returnType != "any") {
-            ErrorHandler::report("Function '" + funcName + "' cannot have a return type", current.value, current.line, current.column, this->source);
+            ErrorHandler::report("Function '" + funcName + "' cannot have a return type", current.value, functionToken.line, functionToken.column, this->source);
         }
 
-        return std::make_unique<FunctionNode>(funcName, std::move(body), current.line, current.column, this->source);
+        return std::make_unique<FunctionNode>(funcName, std::move(body), functionToken.line, functionToken.column, this->source);
     } else {
         userDefinedFunctionsNames.insert(funcName);
-        userDefinedFunctionsReturnType[funcName] = mapReturnTypeToString(returnType, funcName, current.line, current.column, this->source);
+        userDefinedFunctionsReturnType[funcName] = mapReturnTypeToString(returnType, funcName, functionToken.line, functionToken.column, this->source);
 
-        return std::make_unique<UserFuncNode>(funcName, std::move(params), std::move(returnType), std::move(body), current.line, current.column, this->source);
+        return std::make_unique<UserFuncNode>(funcName, std::move(params), std::move(returnType), std::move(body), functionToken.line, functionToken.column, this->source);
     }
 }
 

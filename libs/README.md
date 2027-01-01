@@ -138,3 +138,17 @@ A hardware driver library for 4x4 matrix keypads written natively in Mello, feat
 | `Keypad(r1, r2, r3, r4, c1, c2, c3, c4)` | Initializes the 4x4 matrix keypad with the specified row (`r1`–`r4`) and column (`c1`–`c4`) GPIO pins |
 | `get_key()` | Performs a non-blocking scan of the keypad matrix and returns the newly pressed character (or `0` if no new key is pressed) |
 | `wait_for_key()` | Blocks execution until a new key is pressed and returns its mapped character (`'0'`–`'9'`, `'A'`–`'D'`, `'*'`, `'#'`) |
+
+### `network`
+
+A native Wi-Fi connectivity library written in Mello that wraps platform-level wireless capabilities, providing automatic hardware compatibility checks, connection lifecycle management, signal diagnostics, and network scanning.
+
+| Method | Description |
+| :--- | :--- |
+| `Network(ssid, password)` | Initializes a new network instance with the target Wi-Fi `ssid` and `password` credentials |
+| `connect()` | Checks if the hardware supports Wi-Fi, initiates the connection, and blocks execution until connected (or prints an error if unsupported) |
+| `is_connected()` | Returns `true` if the device supports Wi-Fi and is currently connected, or `false` otherwise |
+| `disconnect()` | Disconnects from the active Wi-Fi network if connected and supported, or prints `"Can't use network"` otherwise |
+| `local_ip()` | Returns the assigned local IP address as a string, or `"0.0.0.0"` if Wi-Fi is not supported on the platform |
+| `rssi()` | Returns the Wi-Fi signal strength in dBm as an integer, or `0` if disconnected or unsupported |
+| `scan()` | Scans for available nearby Wi-Fi networks and returns the total number of networks found (or `0` if unsupported) |

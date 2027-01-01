@@ -454,7 +454,7 @@ bool Compiler::runCompiler(int argc, char* argv[]) {
 
     outputFile.close();
 
-    if (!std::filesystem::exists(ARDUINO_CLI_PATH)) [[unlikely]] {
+    if (!std::filesystem::exists(ARDUINO_CLI_PATH) && isCompileCode) [[unlikely]] {
         std::cerr << "Error: arduino-cli.exe not found at the specified path.\n";
 
         return false;

@@ -1,0 +1,55 @@
+use WiFi
+use platform
+
+class Network:
+    ssid = ""
+    password = "123456"
+
+    fn __init__(self, ssid, password):
+        self.ssid = ssid
+        self.password = password
+
+    fn connect(self):
+        if platform.has_wifi():
+            WiFi.begin(self.ssid, self.password)
+
+            while (WiFi.status() != WL_CONNECTED):
+                wait(500)
+
+        else:
+            serial.print("Can't use network")
+
+    fn is_connected(self) -> bool:
+        if platform.has_wifi():
+            return WiFi.status() == WL_CONNECTED
+
+        else:
+            return false
+
+    fn disconnect(self):
+        if platform.has_wifi() and self.is_connected():
+            WiFi.disconnect()
+
+        else:
+            serial.print("Can't use network")
+
+    fn local_ip(self) -> str:
+        if platform.has_wifi():
+            return str(WiFi.localIP())
+
+        else:
+            return "0.0.0.0"
+
+    fn rssi(self) -> int:
+        if platform.has_wifi() and self.is_connected():
+            return WiFi.RSSI()
+
+        else:
+            return 0
+
+    fn scan(self) -> int:
+        if platform.has_wifi():
+            return WiFi.scanNetworks()
+
+        else:
+            return 0
